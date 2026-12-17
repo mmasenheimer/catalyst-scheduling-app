@@ -136,13 +136,18 @@ router.delete("/:id", requireManager, async (req, res) => {
       { $pull: { assignedStaff: staffId } },
     );
 
-    // Requests still waiting on somebody can never be resolved once one party is
-    // gone — a cover request aimed at them would sit at pending_peer forever.
-    // Decided requests are left alone as a record of what happened.
+    // Their undecided requests and board posts go with them. A shift they'd
+    // picked up but the manager hadn't approved yet goes back on the board for
+    // someone else, rather than vanishing from the poster's day. Decided
+    // requests are left alone as a record of what happened.
     const requests = await Request.deleteMany({
-      status: { $in: ["pending_peer", "pending"] },
-      $or: [{ staffId }, { targetStaffId: staffId }],
+      staffId,
+      status: { $in: ["open", "pending"] },
     });
+    await Request.updateMany(
+      { type: "pickup", status: "pending", targetStaffId: staffId },
+      { status: "open", targetStaffId: null, targetName: null },
+    );
 
     // Notifications are addressed to a list, so remove them from it rather than
     // deleting rows outright — a notice sent to two people must survive for the

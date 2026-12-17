@@ -173,7 +173,7 @@ export function ManagersPanel({ onCredentials }) {
                   placeholder="e.g. Jamie T." style={textInput} />
               </div>
               <div>
-                <label style={fieldLabel}>Username <span style={{ color: 'var(--color-text-dim)' }}>— becomes their login</span></label>
+                <label style={fieldLabel}>Username <span style={{ color: 'var(--color-text-dim)' }}>(becomes their login)</span></label>
                 <input type="text" value={form.username}
                   onChange={e => { setForm(f => ({ ...f, username: e.target.value })); setFormError(''); }}
                   onKeyDown={e => e.key === 'Enter' && handleAdd()}

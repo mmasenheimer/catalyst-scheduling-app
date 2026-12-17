@@ -21,16 +21,18 @@ const managerNav = [
   { to: "/add-event",      label: "Add Event" },
   { to: "/manage-staff",       label: "Manage Staff" },
   { to: "/shift-board",        label: "Shift Board" },
+  { to: "/inventory",          label: "Inventory" },
   { to: "/notifications",      label: "Notifications" },
 ];
 
 const employeeNav = [
   { to: "/my-schedule",       label: "My Schedule" },
-  { to: "/team-schedule",     label: "Weekly Schedule" },
+  { to: "/team-schedule",     label: "Everyone's Schedule" },
   { to: "/calendar",          label: "Events by Month" },
   { to: "/shift-board",       label: "Shift Board" },
   { to: "/request-time-off",  label: "Drop Shift" },
   { to: "/availability",      label: "Availability" },
+  { to: "/inventory",         label: "Inventory" },
   { to: "/notifications",     label: "Notifications" },
 ];
 
@@ -69,6 +71,8 @@ function AppLayoutInner() {
   const navItems          = user?.role === "manager" ? managerNav : employeeNav;
   const [now, setNow]     = useState(new Date());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The Templates panel as a drawer, on a phone.
+  const [tplDrawerOpen, setTplDrawerOpen] = useState(false);
   const { unreadCount }   = useNotifications();
   const { templates, selectedId, setSelectedId, requestSelect, addTemplate, removeAllTemplates } = useTemplates();
   const { staff, saveDaySchedule, weeklyViewLoading, setWeeklyViewLoading, teamScheduleLoading, setTeamScheduleLoading } = useScheduleContext();
@@ -157,6 +161,7 @@ function AppLayoutInner() {
       to={to}
       end={to === "/"}
       onClick={() => {
+        setTplDrawerOpen(false);
         if (to === "/weekly" && location.pathname !== "/weekly") setWeeklyViewLoading(true);
         if (to === "/team-schedule" && location.pathname !== "/team-schedule") setTeamScheduleLoading(true);
       }}
@@ -187,6 +192,120 @@ function AppLayoutInner() {
       )}
     </NavLink>
   ));
+
+  // The Templates panel's contents: rendered in the desktop column and, on a
+  // phone, in the slide-out drawer — one copy, so the two can't drift apart.
+  const templatesPanelBody = (
+    <>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, paddingLeft: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-dim)' }}>
+              Templates
+            </span>
+          </div>
+
+          <RippleButton
+            onClick={openNewTpl}
+            rippleSize="18em"
+            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 13, marginBottom: 4 }}
+          >
+            ＋ New Template
+          </RippleButton>
+
+          <RippleButton
+            onClick={() => setGenerateOpen(true)}
+            rippleSize="18em"
+            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 12, marginBottom: 4, lineHeight: 1.3 }}
+          >
+            ＋ Auto-Generate from Availability
+          </RippleButton>
+
+          <RippleButton
+            onClick={() => setApplyTplOpen(true)}
+            tone="green"
+            rippleSize="18em"
+            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 12, marginBottom: 4, lineHeight: 1.3 }}
+          >
+            Apply a Template
+          </RippleButton>
+
+          {(() => {
+            const weeklyTpls = templates.filter(t => !t.type || t.type === 'week');
+            const dayTpls    = templates.filter(t => t.type === 'day');
+            const renderCard = (tpl) => {
+              const isSelected = tpl.id === selectedId;
+              return (
+                <div
+                  key={tpl.id}
+                  onClick={() => { requestSelect(tpl.id); setTplDrawerOpen(false); }}
+                  style={{
+                    padding: '8px 10px', borderRadius: 8, cursor: 'pointer',
+                    background: isSelected ? 'rgba(33,111,138,0.08)' : 'rgba(77,182,172,0.08)',
+                    transition: 'background 0.12s',
+                  }}
+                  onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(77,182,172,0.16)'; }}
+                  onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(77,182,172,0.08)'; }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {tpl.name || <em style={{ color: 'var(--color-text-dim)', fontWeight: 400 }}>Untitled</em>}
+                  </div>
+                  {tpl.type === 'day' && (
+                    <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-accent)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Day
+                    </div>
+                  )}
+                  {tpl.description && (
+                    <div style={{ fontSize: 11, color: 'var(--color-text-dim)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {tpl.description}
+                    </div>
+                  )}
+                </div>
+              );
+            };
+            if (weeklyTpls.length === 0 && dayTpls.length === 0) return (
+              <div style={{ fontSize: 12, color: 'var(--color-text-dim)', textAlign: 'center', padding: '12px 4px' }}>
+                No templates yet.
+              </div>
+            );
+            return (
+              <>
+                {weeklyTpls.length > 0 && (
+                  <>
+                    <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'white', textAlign: 'center', marginTop: 4, marginBottom: 2 }}>Week</div>
+                    {weeklyTpls.map(renderCard)}
+                  </>
+                )}
+                {dayTpls.length > 0 && (
+                  <>
+                    {weeklyTpls.length > 0 && <div style={{ height: 1, background: 'var(--color-accent)', opacity: 0.4, margin: '8px 4px' }} />}
+                    <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'white', textAlign: 'center', marginBottom: 2 }}>Day</div>
+                    {dayTpls.map(renderCard)}
+                  </>
+                )}
+              </>
+            );
+          })()}
+
+          <div style={{ flex: 1 }} />
+
+          <RippleButton
+            onClick={async () => {
+              if (window.confirm('Delete all templates? This cannot be undone.')) {
+                try {
+                  await removeAllTemplates();
+                } catch (err) {
+                  window.alert(err.message || 'Failed to delete templates.');
+                }
+                setSelectedId(null);
+              }
+            }}
+            tone="red"
+            rippleSize="18em"
+            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 12, marginTop: 8 }}
+          >
+            Delete All Templates
+          </RippleButton>
+    </>
+  );
 
   const userCard = (
     <div className="mt-4 p-3 rounded-lg border" style={{ borderColor: "var(--color-border)" }}>
@@ -286,7 +405,9 @@ function AppLayoutInner() {
         {userCard}
       </aside>
 
-      {/* Templates secondary panel — desktop only, shown when on /templates */}
+      {/* Templates secondary panel, shown on /templates. A column beside the
+          nav from lg up; on a phone the same contents slide in as a drawer from
+          the Templates button in the top bar. */}
       {isTemplates && (
         <div
           className="hidden lg:flex flex-col shrink-0 overflow-y-auto"
@@ -302,114 +423,43 @@ function AppLayoutInner() {
             gap: 6,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, paddingLeft: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-dim)' }}>
-              Templates
-            </span>
-          </div>
-
-          <RippleButton
-            onClick={openNewTpl}
-            rippleSize="18em"
-            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 13, marginBottom: 4 }}
-          >
-            ＋ New Template
-          </RippleButton>
-
-          <RippleButton
-            onClick={() => setGenerateOpen(true)}
-            rippleSize="18em"
-            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 12, marginBottom: 4, lineHeight: 1.3 }}
-          >
-            ＋ Auto-Generate from Availability
-          </RippleButton>
-
-          <RippleButton
-            onClick={() => setApplyTplOpen(true)}
-            tone="green"
-            rippleSize="18em"
-            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 12, marginBottom: 4, lineHeight: 1.3 }}
-          >
-            Apply a Template
-          </RippleButton>
-
-          {(() => {
-            const weeklyTpls = templates.filter(t => !t.type || t.type === 'week');
-            const dayTpls    = templates.filter(t => t.type === 'day');
-            const renderCard = (tpl) => {
-              const isSelected = tpl.id === selectedId;
-              return (
-                <div
-                  key={tpl.id}
-                  onClick={() => requestSelect(tpl.id)}
-                  style={{
-                    padding: '8px 10px', borderRadius: 8, cursor: 'pointer',
-                    background: isSelected ? 'rgba(33,111,138,0.08)' : 'rgba(77,182,172,0.08)',
-                    transition: 'background 0.12s',
-                  }}
-                  onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(77,182,172,0.16)'; }}
-                  onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(77,182,172,0.08)'; }}
-                >
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {tpl.name || <em style={{ color: 'var(--color-text-dim)', fontWeight: 400 }}>Untitled</em>}
-                  </div>
-                  {tpl.type === 'day' && (
-                    <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-accent)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Day
-                    </div>
-                  )}
-                  {tpl.description && (
-                    <div style={{ fontSize: 11, color: 'var(--color-text-dim)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {tpl.description}
-                    </div>
-                  )}
-                </div>
-              );
-            };
-            if (weeklyTpls.length === 0 && dayTpls.length === 0) return (
-              <div style={{ fontSize: 12, color: 'var(--color-text-dim)', textAlign: 'center', padding: '12px 4px' }}>
-                No templates yet.
-              </div>
-            );
-            return (
-              <>
-                {weeklyTpls.length > 0 && (
-                  <>
-                    <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'white', textAlign: 'center', marginTop: 4, marginBottom: 2 }}>Week</div>
-                    {weeklyTpls.map(renderCard)}
-                  </>
-                )}
-                {dayTpls.length > 0 && (
-                  <>
-                    {weeklyTpls.length > 0 && <div style={{ height: 1, background: 'var(--color-accent)', opacity: 0.4, margin: '8px 4px' }} />}
-                    <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'white', textAlign: 'center', marginBottom: 2 }}>Day</div>
-                    {dayTpls.map(renderCard)}
-                  </>
-                )}
-              </>
-            );
-          })()}
-
-          <div style={{ flex: 1 }} />
-
-          <RippleButton
-            onClick={async () => {
-              if (window.confirm('Delete all templates? This cannot be undone.')) {
-                try {
-                  await removeAllTemplates();
-                } catch (err) {
-                  window.alert(err.message || 'Failed to delete templates.');
-                }
-                setSelectedId(null);
-              }
-            }}
-            tone="red"
-            rippleSize="18em"
-            style={{ width: '100%', padding: '7px 10px', borderRadius: 8, fontWeight: 600, fontSize: 12, marginTop: 8 }}
-          >
-            Delete All Templates
-          </RippleButton>
+          {templatesPanelBody}
         </div>
+      )}
+      {isTemplates && tplDrawerOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 lg:hidden"
+            style={{ background: "rgba(0,0,0,0.55)" }}
+            onClick={() => setTplDrawerOpen(false)}
+          />
+          <div
+            className="fixed inset-y-0 left-0 z-50 flex flex-col overflow-y-auto lg:hidden"
+            style={{
+            // Template names and descriptions are single-line with an ellipsis,
+            // so this width is how much of each you get to read.
+            width: 280, maxWidth: "85vw",
+            borderRight: '1px solid var(--color-border)',
+            // Opaque for the same reason as the nav beside it — the two left
+            // columns read as one solid edge.
+            background: 'var(--color-surface)',
+            padding: '12px 10px',
+            gap: 6,
+            }}
+          >
+            <div className="flex justify-end mb-1">
+              <button
+                onClick={() => setTplDrawerOpen(false)}
+                className="p-1.5 rounded cursor-pointer hover:opacity-80"
+                style={{ background: "var(--color-muted)", color: "var(--color-text)", border: "none" }}
+                aria-label="Close templates"
+              >
+                <IconClose />
+              </button>
+            </div>
+            {templatesPanelBody}
+          </div>
+        </>
       )}
 
       {applyTplOpen && (
@@ -450,6 +500,16 @@ function AppLayoutInner() {
             CATalyst studios
           </span>
 
+          <div className="flex items-center gap-2">
+          {isTemplates && (
+            <button
+              onClick={() => setTplDrawerOpen(true)}
+              className="px-3 rounded-lg cursor-pointer hover:opacity-80 text-xs font-semibold"
+              style={{ background: "var(--color-muted)", color: "var(--color-text)", border: "none", height: 36 }}
+            >
+              Templates
+            </button>
+          )}
           <button
             onClick={() => navigate("/notifications")}
             className="relative p-2 rounded-lg cursor-pointer hover:opacity-80 flex items-center justify-center"
@@ -474,6 +534,7 @@ function AppLayoutInner() {
               </span>
             )}
           </button>
+          </div>
         </header>
 
         {/* Page content */}

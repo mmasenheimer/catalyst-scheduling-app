@@ -56,26 +56,28 @@ function WeekHeader({ me, weekDays, onPrev, onNext, shiftsCount, hoursCount, eve
   const fmtDate = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const fmtYear = d => d.getFullYear();
 
+  // On a phone: name with the week's numbers to its right, and the week arrows
+  // on their own line below. From lg up: name, arrows, numbers in one row.
   return (
     <div
       className="flex flex-wrap justify-between items-center gap-4 p-4 sm:p-5 rounded-md mb-6 border glass-surface"
       style={{ borderColor: 'var(--color-border)' }}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0 order-1">
         <div
           className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
           style={{ background: 'var(--color-accent)', color: 'white' }}
         >
           {me.name.split(' ').map(n => n[0]).join('')}
         </div>
-        <div>
-          <div className="font-bold text-lg leading-tight" style={{ color: 'var(--color-text)' }}>
+        <div className="min-w-0">
+          <div className="font-bold text-lg leading-tight truncate" style={{ color: 'var(--color-text)' }}>
             {me.name}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center justify-center gap-3 order-3 basis-full lg:order-2 lg:basis-auto">
         <button
           onClick={onPrev}
           className="px-3 py-1.5 rounded-md text-sm border cursor-pointer flex items-center justify-center"
@@ -95,7 +97,7 @@ function WeekHeader({ me, weekDays, onPrev, onNext, shiftsCount, hoursCount, eve
         </button>
       </div>
 
-      <div className="flex gap-6">
+      <div className="flex gap-4 lg:gap-6 order-2 lg:order-3 shrink-0">
         {[
           { label: 'Shifts',  value: shiftsCount },
           { label: 'Hours',   value: hoursCount },

@@ -13,6 +13,7 @@ import { schedulesApi } from '../utils/api';
 import { ArrowLeftIcon } from '../components/ArrowLeftIcon';
 import { ArrowRightIcon } from '../components/ArrowRightIcon';
 import { RippleButton } from '../components/RippleButton';
+import { useFillToWindowBottom } from '../hooks/useFillToWindowBottom';
 
 function fmtT(t) {
   const h   = Math.floor(t);
@@ -404,6 +405,9 @@ export default function CalendarPage() {
       ) / 10
     : 0;
 
+  const gridRef = useRef(null);
+  useFillToWindowBottom(gridRef);
+
   return (
     <div>
       {/* Page header */}
@@ -468,17 +472,17 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Calendar grid */}
+      {/* Calendar grid. Reaches the bottom of the window (measured, see
+          useFillToWindowBottom) and the weeks share the height, rather than
+          stopping at the cells' natural height. Only a minimum, so a short
+          window still gets the 110px row floor below and scrolls. */}
       <div
+        ref={gridRef}
         className="rounded-md border overflow-hidden glass-surface"
         style={{
           borderColor: 'var(--color-border)',
-          // Fills the rest of the page rather than stopping at the cells'
-          // natural height. minHeight, not height, so a short viewport still
-          // gets the 110px row floor below and scrolls instead of squashing.
           display: 'flex',
           flexDirection: 'column',
-          minHeight: 'calc(100vh - 200px)',
         }}
       >
         {/* Day-of-week header row */}

@@ -216,15 +216,18 @@ export default function AvailabilityPage() {
 
   return (
     <div>
-      {/* Controls bar */}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
+      {/* Controls bar. On a phone the title takes its own line and the four
+          controls sit together on the line below it; from lg up it's all one row
+          as before. */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
         <div className="mr-1">
           <h2 className="text-base font-bold leading-tight" style={{ color: 'var(--color-text)' }}>My Availability</h2>
           <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>Click and drag to paint your weekly template</p>
         </div>
 
-        <div style={{ width: 1, height: 28, background: 'var(--color-border)', flexShrink: 0 }} />
+        <div className="hidden lg:block" style={{ width: 1, height: 28, background: 'var(--color-border)', flexShrink: 0 }} />
 
+        <div className="flex items-center gap-1.5 lg:gap-3 flex-1 min-w-0">
         {/* Paint mode */}
         {[
           { val: 'available',   label: 'Available',   activeBg: 'rgba(74,124,94,0.18)',  color: 'var(--color-green)', activeBorder: 'rgba(74,124,94,0.6)',  swatch: 'rgba(74,124,94,0.75)',  swatchBorder: 'rgba(74,124,94,1)'  },
@@ -233,7 +236,7 @@ export default function AvailabilityPage() {
           <button
             key={val}
             onClick={() => setMode(val)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all"
+            className="flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all whitespace-nowrap"
             style={{
               background: mode === val ? activeBg      : 'var(--color-surface)',
               color:      mode === val ? color         : 'var(--color-text-dim)',
@@ -249,7 +252,7 @@ export default function AvailabilityPage() {
         <RippleButton
           onClick={handleSubmit}
           disabled={saving}
-          className="px-5 py-1.5 rounded-lg text-sm font-semibold"
+          className="px-3 lg:px-5 py-1.5 rounded-lg text-xs lg:text-sm font-semibold whitespace-nowrap"
           style={{ opacity: saving ? 0.6 : 1 }}
         >{saving ? 'Sending…' : 'Send'}</RippleButton>
 
@@ -258,8 +261,9 @@ export default function AvailabilityPage() {
         <RippleButton
           onClick={() => setGrid(emptyGrid())}
           tone="red"
-          className="text-xs font-semibold px-3 py-1.5 rounded-lg"
+          className="text-xs font-semibold px-2.5 lg:px-3 py-1.5 rounded-lg whitespace-nowrap"
         >Clear all</RippleButton>
+        </div>
       </div>
 
       {/* Submit error */}

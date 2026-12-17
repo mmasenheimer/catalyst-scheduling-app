@@ -12,6 +12,7 @@ import ChangePasswordPage from './pages/ChangePasswordPage';
 import NotFoundPage from './pages/NotFoundPage';
 import ShiftBoardPage from './pages/ShiftBoardPage';
 import NotificationsPage from './pages/NotificationsPage';
+import InventoryPage from './pages/InventoryPage';
 import AvailabilityPage from './pages/AvailabilityPage';
 import ManageStaffPage from './pages/ManageStaffPage';
 import WeeklyViewPage from './pages/WeeklyViewPage';
@@ -41,6 +42,8 @@ export const router = createBrowserRouter([
       { path: 'availability',     element: <ProtectedRoute employeeOnly><AvailabilityPage /></ProtectedRoute> },
       { path: 'manage-staff',        element: <ProtectedRoute managerOnly><ManageStaffPage /></ProtectedRoute> },
       { path: 'notifications',    element: <NotificationsPage /> },
+      // Managers and employees both.
+      { path: 'inventory',        element: <InventoryPage /> },
     ],
   },
   { path: '*', element: <NotFoundPage /> },

@@ -61,7 +61,11 @@ function ReadOnlyDayBox({ date, staff, events, currentStaffId }) {
 
       {/* Hour header + staff rows, wrapped so the pinned hour row can't follow
           past this day's last row. */}
-      <div ref={dayRowsRef}>
+      {/* On a narrow screen (a phone) the day keeps a readable width and
+          slides sideways, like My Schedule, instead of crushing the timeline.
+          The hour row is inside the slide, so it moves with the bars. */}
+      <div ref={dayRowsRef} style={{ overflowX:'auto' }}>
+      <div style={{ minWidth:900 }}>
       <div ref={timeHeadRef} style={{ display:'flex', borderBottom:'1px solid var(--color-border)', position:'relative', zIndex:15, background:'var(--color-surface)' }}>
         <div style={{ width:NAME_COL, flexShrink:0, padding:'3px 8px', fontSize:10, textTransform:'uppercase', letterSpacing:'0.04em', color:'var(--color-text-dim)', borderRight:'1px solid var(--color-border)' }}>Staff</div>
         <div style={{ flex:1, display:'flex' }}>
@@ -144,6 +148,7 @@ function ReadOnlyDayBox({ date, staff, events, currentStaffId }) {
         })}
       </div>
       </div>
+      </div>
     </div>
   );
 }
@@ -219,7 +224,7 @@ export default function TeamSchedulePage() {
           Matching flex on both sides keeps the nav centred without that. */}
       <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:10, marginBottom:14 }}>
         <h2 style={{ flex:'1 1 auto', fontSize:18, fontWeight:700, color:'var(--color-text)', margin:0, whiteSpace:'nowrap' }}>
-          Weekly Schedule
+          Everyone's Schedule
         </h2>
 
         <div style={{ display:'flex', alignItems:'center', gap:10, flexShrink:0 }}>

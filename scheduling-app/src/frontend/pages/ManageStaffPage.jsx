@@ -401,7 +401,7 @@ export default function ManageStaffPage() {
                 />
               </div>
               <div>
-                <label style={fieldLabel}>Username <span style={{ color: 'var(--color-text-dim)' }}>— becomes their login</span></label>
+                <label style={fieldLabel}>Username <span style={{ color: 'var(--color-text-dim)' }}>(becomes their login)</span></label>
                 <input
                   type="text"
                   value={form.username}

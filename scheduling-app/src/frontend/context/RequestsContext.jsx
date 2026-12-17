@@ -4,19 +4,19 @@ import { useNotifications } from './NotificationsContext';
 import { useAuth } from './AuthContext';
 import {
   getStaffForDate, getEventsForDate, mergeStaffOverrides, mergeStaffShifts,
-  coveredBy, notCoveredBy, sortByShift, formatTime, subtractRange, sweepDutiesAfterResize,
+  notCoveredBy, sortByShift, formatTime, subtractRange, sweepDutiesAfterResize,
 } from '../utils/scheduleUtils';
 import { requestsApi, schedulesApi } from '../utils/api';
 import { useLiveRefetch } from '../hooks/useLiveRefetch';
 
-// type: 'time_off' | 'cover' | 'swap' | 'pickup'
-// { id, type, status: 'open'|'pending_peer'|'pending'|'approved'|'denied'|'declined'|'withdrawn',
+// type: 'time_off' (Drop Shift) | 'pickup' (a shift board post)
+// { id, type, status: 'open'|'pending'|'approved'|'denied'|'withdrawn',
 //   staffId, staffName,
 //   targetStaffId, targetName, date /* YYYY-MM-DD */, dayLabel, note, createdAt }
 
 const RequestsContext = createContext(null);
 
-const TYPE_LABEL = { time_off: 'drop shift', cover: 'cover', swap: 'swap', pickup: 'shift pickup' };
+const TYPE_LABEL = { time_off: 'drop shift', pickup: 'shift pickup' };
 
 /** Same hours, ignoring order and the shift ids (which are regenerated freely). */
 function sameHours(a, b) {
@@ -32,49 +32,22 @@ const describeHours = list =>
     ? list.map(s => `${formatTime(s.start)}–${formatTime(s.end)}`).join(', ')
     : 'no shift';
 
-/** Is this exact shift (by hours) still among the person's shifts? */
-const hasShift = (shifts, shift) =>
-  !!shift && (shifts ?? []).some(s => Number(s.start) === Number(shift.start)
-    && Number(s.end) === Number(shift.end));
-
-/** Everything except the named shift — what the person keeps after giving it up. */
-const withoutShift = (shifts, shift) =>
-  (shifts ?? []).filter(s => !(Number(s.start) === Number(shift.start)
-    && Number(s.end) === Number(shift.end)));
-
 const describeShift = shift =>
   shift ? `${formatTime(shift.start)}–${formatTime(shift.end)}` : 'their shift';
 
 /**
- * Throws if the day no longer matches what the request was agreed on.
- *
- * Two generations of request are handled. A cover or swap now names the single
- * shift changing hands, so the check is narrow: is that shift still there? A
- * manager moving somebody's *other* shift that day is irrelevant to it. Drop
- * requests, and anything written before shifts were named, carry a snapshot of
- * the whole day instead, and are checked against that. Requests carrying neither
- * predate both and are let through rather than made permanently un-approvable.
+ * Throws if the requester's day has changed since they asked to drop it. A drop
+ * request carries a snapshot of their shifts that day; if the manager has since
+ * rescheduled them, approving would clear hours nobody asked about. Requests
+ * written before the snapshot existed are let through.
  */
-/**
- * A cover or swap needs two different people.
- *
- * Both branches of the mutation below strip the shift from the requester and
- * then add it to the target, as sequential `if`s over one pass. When the two
- * ids match, the first assignment wins and the second never runs — a
- * self-targeted cover deletes the shift outright, and a self-targeted swap
- * naming two of the person's own shifts leaves one duplicated and the other
- * gone. Both were verified.
- *
- * Refused rather than repaired: there is no correct schedule to produce from
- * "swap with yourself", so guessing one would just pick a different wrong
- * answer. The API rejects this shape at submission; this is the second line of
- * defence, covering rows stored before that guard existed.
- */
-function assertNotSelfTargeted(req) {
-  if (req.targetStaffId != null && req.targetStaffId === req.staffId) {
+function assertDropStillMatches(req, currentStaff) {
+  const now = currentStaff.find(p => p.id === req.staffId)?.shifts ?? [];
+  if (req.requesterShifts && !sameHours(req.requesterShifts, now)) {
     throw new Error(
-      `This ${TYPE_LABEL[req.type]} request names ${req.staffName} as both sides, `
-      + `so there is nothing to exchange. Deny it and ask them to send a new one.`,
+      `${req.staffName}'s ${req.dayLabel} shift has changed since this was requested `
+      + `(now ${describeHours(now)}, was ${describeHours(req.requesterShifts)}). `
+      + `Deny it and ask them to send a new one.`,
     );
   }
 }
@@ -100,40 +73,6 @@ function assertPickupStillPossible(req, currentStaff) {
       `${req.targetName} is now scheduled during ${describeShift(range)} on ${req.dayLabel} `
       + `(they have ${describeHours(shiftsOf(req.targetStaffId))}), so they can't pick it up. `
       + `Deny it and it goes back on the board.`,
-    );
-  }
-}
-
-function assertStillMatchesAgreement(req, currentStaff) {
-  const shiftsOf = id => currentStaff.find(p => p.id === id)?.shifts ?? [];
-  const gone = (who, shift, current) => new Error(
-    `${who}'s ${describeShift(shift)} shift on ${req.dayLabel} is no longer on the schedule `
-    + `(they now have ${describeHours(current)}). Deny it and ask them to send a new one.`,
-  );
-
-  if (req.requesterShift) {
-    if (!hasShift(shiftsOf(req.staffId), req.requesterShift)) {
-      throw gone(req.staffName, req.requesterShift, shiftsOf(req.staffId));
-    }
-  } else if (req.requesterShifts && !sameHours(req.requesterShifts, shiftsOf(req.staffId))) {
-    throw new Error(
-      `${req.staffName}'s ${req.dayLabel} shift has changed since this was requested `
-      + `(now ${describeHours(shiftsOf(req.staffId))}, was ${describeHours(req.requesterShifts)}). `
-      + `Deny it and ask them to send a new one.`,
-    );
-  }
-
-  if (req.targetStaffId == null) return;
-
-  if (req.targetShift) {
-    if (!hasShift(shiftsOf(req.targetStaffId), req.targetShift)) {
-      throw gone(req.targetName, req.targetShift, shiftsOf(req.targetStaffId));
-    }
-  } else if (req.targetShifts && !sameHours(req.targetShifts, shiftsOf(req.targetStaffId))) {
-    throw new Error(
-      `${req.targetName}'s ${req.dayLabel} shift has changed since this was agreed `
-      + `(now ${describeHours(shiftsOf(req.targetStaffId))}, was ${describeHours(req.targetShifts)}). `
-      + `Deny it and ask them to send a new one.`,
     );
   }
 }
@@ -247,29 +186,6 @@ export function RequestsProvider({ children }) {
   // managers acting at once from both running the (non-idempotent) approval.
   const processingRef = useRef(new Set());
 
-  // ── Peer stage ──────────────────────────────────────────────────────────────
-  // The coworker a cover/swap request names accepts or declines it before the
-  // manager sees it. Neither of these touches the schedule — accepting only
-  // moves the request onto the manager's desk.
-  //
-  // Both notify from the server (backend utils/notify.js). Accepting is what puts
-  // the request in front of the manager with an Approve button, so an employee
-  // must not be the one writing that message.
-
-  const acceptPeerRequest = useCallback(async (id) => {
-    const req = requests.find(r => r.id === id);
-    if (!req || req.status !== 'pending_peer') return;
-    if (processingRef.current.has(id)) return;
-    processingRef.current.add(id);
-
-    try {
-      await requestsApi.update(id, { status: 'pending' });
-      setRequests(prev => prev.map(r => r.id === id ? { ...r, status: 'pending' } : r));
-    } finally {
-      processingRef.current.delete(id);
-    }
-  }, [requests]);
-
   // Pick up a shift from the board. The server does the claim atomically and
   // tells the manager; the post leaves the board for everyone on their next fetch.
   const claimShift = useCallback(async (id) => {
@@ -293,7 +209,7 @@ export function RequestsProvider({ children }) {
     // the same rule.
     const canWithdraw = req?.type === 'pickup'
       ? req.status === 'open'
-      : ['pending_peer', 'pending'].includes(req?.status);
+      : req?.status === 'pending';
     if (!req || !canWithdraw) return;
     if (processingRef.current.has(id)) return;
     processingRef.current.add(id);
@@ -301,21 +217,6 @@ export function RequestsProvider({ children }) {
     try {
       await requestsApi.update(id, { status: 'withdrawn' });
       setRequests(prev => prev.map(r => r.id === id ? { ...r, status: 'withdrawn' } : r));
-    } finally {
-      processingRef.current.delete(id);
-    }
-  }, [requests]);
-
-  const declinePeerRequest = useCallback(async (id) => {
-    const req = requests.find(r => r.id === id);
-    if (!req || req.status !== 'pending_peer') return;
-    if (processingRef.current.has(id)) return;
-    processingRef.current.add(id);
-
-    try {
-      // Declining ends the request — the manager is never asked.
-      await requestsApi.update(id, { status: 'declined' });
-      setRequests(prev => prev.map(r => r.id === id ? { ...r, status: 'declined' } : r));
     } finally {
       processingRef.current.delete(id);
     }
@@ -335,15 +236,14 @@ export function RequestsProvider({ children }) {
       //    nothing while telling everyone it went through. Deliberately ahead of
       //    the status write so a refusal leaves the request untouched and still
       //    decidable.
-      assertNotSelfTargeted(req);
       const { current } = await resolveDay(req.date);
       if (req.type === 'pickup') assertPickupStillPossible(req, current);
-      else assertStillMatchesAgreement(req, current);
+      else assertDropStillMatches(req, current);
 
       // 2. Record the decision. This is authoritative and idempotent, so if a
       //    later step fails the request can't be approved a second time —
-      //    important because the 'cover' schedule mutation below is not
-      //    idempotent (it appends the requester's shifts to the target).
+      //    important because the pickup mutation below is not idempotent (it
+      //    adds the hours to whoever picked them up).
       await requestsApi.update(id, { status: 'approved' });
       setRequests(prev => prev.map(r => r.id === id ? { ...r, status: 'approved' } : r));
 
@@ -354,43 +254,6 @@ export function RequestsProvider({ children }) {
         );
         // No shifts left, so nothing that day can still be covered.
         releaseOrphanedEvents(req.date, req.staffId, []);
-      } else if (req.type === 'cover') {
-        // Only the shift that was actually asked about moves. Requests written
-        // before shifts were named don't say which, and meant the whole day.
-        let requesterKeeps = [];
-        await applyScheduleChange(req.date, list => {
-          const mine = list.find(s => s.id === req.staffId)?.shifts ?? [];
-          const handedOver = req.requesterShift ? [req.requesterShift] : mine;
-          requesterKeeps = req.requesterShift ? withoutShift(mine, req.requesterShift) : [];
-
-          return list.map(s => {
-            if (s.id === req.staffId) {
-              // Desk and VR time sitting on a shift they still have is theirs
-              // to keep; time on the shift they gave away has nothing left
-              // under it.
-              return {
-                ...s,
-                shifts: requesterKeeps,
-                deskShifts: coveredBy(requesterKeeps, s.deskShifts),
-                vrShifts: coveredBy(requesterKeeps, s.vrShifts),
-                oneOnOnes: coveredBy(requesterKeeps, s.oneOnOnes),
-              };
-            }
-            if (s.id === req.targetStaffId) {
-              return {
-                ...s,
-                shifts: [...s.shifts, ...handedOver.map((sh, i) => ({
-                  ...sh, id: `s${Date.now()}-${i}`,
-                }))],
-              };
-            }
-            return s;
-          });
-        });
-        // Checked against whatever they kept. The person covering is not
-        // auto-assigned to those events — taking a shift isn't agreeing to run
-        // someone's event — so the event shows short and the manager is alerted.
-        releaseOrphanedEvents(req.date, req.staffId, requesterKeeps);
       } else if (req.type === 'pickup') {
         // The posted hours move from the poster to whoever picked them up. The
         // poster keeps the rest of the shift — a split if the hours were in the
@@ -417,44 +280,6 @@ export function RequestsProvider({ children }) {
         }));
         // Their events in the hours they gave away have nobody on them now.
         releaseOrphanedEvents(req.date, req.staffId, posterKeeps);
-      } else if (req.type === 'swap') {
-        // Captured from inside the mutation so the release step below can check
-        // each person's assignments against the shifts they ended up with.
-        let requesterEndsWith = [];
-        let targetEndsWith = [];
-        await applyScheduleChange(req.date, list => {
-          const mine = list.find(s => s.id === req.staffId)?.shifts ?? [];
-          const theirs = list.find(s => s.id === req.targetStaffId)?.shifts ?? [];
-
-          // One shift each when the request names them; otherwise the legacy
-          // whole-day exchange, which is what those older requests proposed.
-          const named = req.requesterShift && req.targetShift;
-          requesterEndsWith = named
-            ? [...withoutShift(mine, req.requesterShift), { ...req.targetShift, id: `s${Date.now()}-a` }]
-            : theirs;
-          targetEndsWith = named
-            ? [...withoutShift(theirs, req.targetShift), { ...req.requesterShift, id: `s${Date.now()}-b` }]
-            : mine;
-
-          // Only the shifts trade hands. Desk and VR duty don't transfer —
-          // picking up someone's shift isn't agreeing to their post — but time
-          // that no longer sits on a shift is dropped rather than left orphaned
-          // on a row the person isn't working. The manager then sees a desk
-          // coverage gap and reassigns deliberately. Same test the editor uses
-          // when a shift is deleted by hand.
-          return list.map(s => {
-            if (s.id === req.staffId) {
-              return { ...s, shifts: requesterEndsWith, deskShifts: coveredBy(requesterEndsWith, s.deskShifts), vrShifts: coveredBy(requesterEndsWith, s.vrShifts), oneOnOnes: coveredBy(requesterEndsWith, s.oneOnOnes) };
-            }
-            if (s.id === req.targetStaffId) {
-              return { ...s, shifts: targetEndsWith, deskShifts: coveredBy(targetEndsWith, s.deskShifts), vrShifts: coveredBy(targetEndsWith, s.vrShifts), oneOnOnes: coveredBy(targetEndsWith, s.oneOnOnes) };
-            }
-            return s;
-          });
-        });
-        // A swap can leave either side outside an event they were assigned to.
-        releaseOrphanedEvents(req.date, req.staffId, requesterEndsWith);
-        releaseOrphanedEvents(req.date, req.targetStaffId, targetEndsWith);
       }
 
       // 3. Notify affected staff — best-effort; a failed notification must not
@@ -483,18 +308,6 @@ export function RequestsProvider({ children }) {
         from: 'Manager',
         recipients: [req.staffId],
       }).catch(() => {});
-      if (req.targetStaffId) {
-        addNotification({
-          type: 'shift_change',
-          title: req.type === 'cover' ? "You're Covering a Shift" : 'Shift Swap Confirmed',
-          message: req.type === 'cover'
-            ? `You are now covering ${req.staffName}'s ${describeShift(req.requesterShift)} on ${req.dayLabel}.`
-            : `Your swap with ${req.staffName} on ${req.dayLabel} is confirmed —`
-              + ` you now work ${describeShift(req.requesterShift)}.`,
-          from: 'Manager',
-          recipients: [req.targetStaffId],
-        }).catch(() => {});
-      }
     } finally {
       // Always clear the in-flight guard; a thrown error propagates to the
       // caller (NotificationsPage) so it can surface the failure to the manager
@@ -548,7 +361,7 @@ export function RequestsProvider({ children }) {
 
   return (
     <RequestsContext.Provider
-      value={{ requests, submitRequest, claimShift, acceptPeerRequest, declinePeerRequest, withdrawRequest, approveRequest, denyRequest }}
+      value={{ requests, submitRequest, claimShift, withdrawRequest, approveRequest, denyRequest }}
     >
       {children}
     </RequestsContext.Provider>

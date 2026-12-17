@@ -17,7 +17,7 @@ const { formatTime, formatDayLabel } = require("./scheduleDiff");
 // Emitting is deliberately best-effort: a request transition that succeeded must
 // not be reported as failed because a notification insert didn't land.
 
-const TYPE_LABEL = { time_off: "drop shift", cover: "cover", swap: "swap", pickup: "shift pickup" };
+const TYPE_LABEL = { time_off: "drop shift", pickup: "shift pickup" };
 
 // A day can hold more than one shift, so naming the hours is the difference
 // between "cover my Tuesday" and something the reader can actually act on.
@@ -35,147 +35,47 @@ async function emit(fields) {
 }
 
 /**
- * A request was just created. A drop-shift goes straight to the manager; a
- * cover/swap goes to the coworker it names, who has to accept before the manager
- * ever sees it.
+ * A drop-shift request was just made: the manager gets the card with
+ * Approve/Deny on it, and the requester a receipt that also carries their
+ * Withdraw button. (Shift board posts notify nobody until they're picked up.)
  */
 async function notifyRequestSubmitted(request) {
-  const {
-    type, staffId, staffName, targetName, targetStaffId, dayLabel, note,
-    requesterShift, targetShift,
-  } = request;
+  const { staffId, staffName, dayLabel, note } = request;
   const quoted = note ? ` "${note}"` : "";
-  const mine = shiftPhrase(requesterShift);
 
-  if (type === "time_off") {
-    await emit({
-      requestId: String(request._id),
-      type: "coverage",
-      title: "Drop Shift Request",
-      message: `${staffName} requested to drop their ${dayLabel} shift.${quoted}`,
-      from: staffName,
-      recipients: "manager",
-    });
-  } else {
-    await emit({
-      requestId: String(request._id),
-      type: "shift_change",
-      title: type === "cover" ? "Cover Request" : "Swap Proposal",
-      message:
-        type === "cover"
-          ? `${staffName} asked you to cover their ${mine} on ${dayLabel}.${quoted} Accept to send it to the manager for approval.`
-          : `${staffName} offered their ${mine} on ${dayLabel} for your ${shiftPhrase(targetShift)}.${quoted} Accept to send it to the manager for approval.`,
-      from: staffName,
-      recipients: [targetStaffId],
-    });
-  }
+  await emit({
+    requestId: String(request._id),
+    type: "coverage",
+    title: "Drop Shift Request",
+    message: `${staffName} requested to drop their ${dayLabel} shift.${quoted}`,
+    from: staffName,
+    recipients: "manager",
+  });
 
-  // The requester's own copy. Partly a receipt — every other notification about
-  // this request goes to somebody else, so without it they have no evidence it
-  // sent — and partly the surface their Withdraw button lives on, since it
-  // carries the requestId the notification card keys off.
   return emit({
     requestId: String(request._id),
     type: "shift_change",
     title: "Request Sent",
-    message:
-      type === "time_off"
-        ? `Your drop-shift request for ${dayLabel} was sent to the manager.`
-        : `Your ${type} request for ${dayLabel} was sent to ${targetName}. You'll hear back once they respond.`,
+    message: `Your drop-shift request for ${dayLabel} was sent to the manager.`,
     from: staffName,
     recipients: [staffId],
   });
 }
 
 /**
- * The requester took it back. Told to whoever was actually waiting on it: the
- * coworker if it never got past them, the manager once it had — plus the coworker
- * in that case, since they'd already agreed to something that's now off.
+ * The requester took it back. A drop request was on the manager's desk, so they
+ * hear about it; a board post taken down while still open had nobody waiting.
  */
 async function notifyRequestWithdrawn(request, previousStatus) {
-  const { type, staffName, targetStaffId, dayLabel } = request;
-  const label = TYPE_LABEL[type] ?? type;
-
-  // A board post taken down before anyone claimed it — nobody was waiting on it.
+  const { type, staffName, dayLabel } = request;
   if (previousStatus === "open") return null;
-
-  if (previousStatus === "pending_peer") {
-    return emit({
-      requestId: String(request._id),
-      type: "shift_change",
-      title: "Request Withdrawn",
-      message: `${staffName} withdrew their ${label} request for ${dayLabel} — no action needed.`,
-      from: staffName,
-      recipients: [targetStaffId],
-    });
-  }
-
-  // It had already reached the manager's desk.
-  await emit({
+  return emit({
     requestId: String(request._id),
     type: "shift_change",
     title: "Request Withdrawn",
-    message: `${staffName} withdrew their ${label} request for ${dayLabel} before it was approved.`,
+    message: `${staffName} withdrew their ${TYPE_LABEL[type] ?? type} request for ${dayLabel} before it was approved.`,
     from: staffName,
     recipients: "manager",
-  });
-
-  if (targetStaffId != null) {
-    return emit({
-      requestId: String(request._id),
-      type: "shift_change",
-      title: "Request Withdrawn",
-      message: `${staffName} withdrew the ${label} request for ${dayLabel} that you accepted — you're no longer covering it.`,
-      from: staffName,
-      recipients: [targetStaffId],
-    });
-  }
-  return null;
-}
-
-/**
- * The named coworker accepted. Two people need to know: the manager, because it
- * has just landed on their desk, and the requester, because their ask went
- * through. Only the manager's copy carries Approve/Deny.
- */
-async function notifyPeerAccepted(request) {
-  const { type, staffId, staffName, targetName, dayLabel, requesterShift, targetShift } = request;
-  // The manager is about to move specific hours, so the card has to say which.
-  const mine = shiftPhrase(requesterShift);
-  const theirs = shiftPhrase(targetShift);
-
-  await emit({
-    requestId: String(request._id),
-    type: "shift_change",
-    title: type === "cover" ? "Cover Request" : "Swap Proposal",
-    message:
-      type === "cover"
-        ? `${targetName} accepted ${staffName}'s ${mine} on ${dayLabel}. Approve to apply it to the schedule.`
-        : `${targetName} accepted a swap on ${dayLabel}: ${staffName}'s ${mine} for ${targetName}'s ${theirs}. Approve to apply it to the schedule.`,
-    from: targetName,
-    recipients: "manager",
-  });
-
-  return emit({
-    requestId: String(request._id),
-    type: "shift_change",
-    title: "Request Accepted",
-    message: `${targetName} accepted your ${TYPE_LABEL[type]} request for ${dayLabel}. It's now waiting on manager approval.`,
-    from: targetName,
-    recipients: [staffId],
-  });
-}
-
-/** The coworker said no. Terminal — the manager is never asked. */
-async function notifyPeerDeclined(request) {
-  const { type, staffId, targetName, dayLabel } = request;
-  return emit({
-    requestId: String(request._id),
-    type: "shift_change",
-    title: "Request Declined",
-    message: `${targetName} declined your ${TYPE_LABEL[type]} request for ${dayLabel}.`,
-    from: targetName,
-    recipients: [staffId],
   });
 }
 
@@ -297,8 +197,6 @@ async function notifyPickupClaimed(request, overLimit = null) {
 module.exports = {
   notifyRequestSubmitted,
   notifyPickupClaimed,
-  notifyPeerAccepted,
-  notifyPeerDeclined,
   notifyRequestWithdrawn,
   notifyEventAssigned,
   notifyEventUnassigned,

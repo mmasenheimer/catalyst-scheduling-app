@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNotifications } from '../context/NotificationsContext';
 import { useRequests } from '../context/RequestsContext';
 import { useAuth } from '../context/AuthContext';
+import { RippleButton } from '../components/RippleButton';
 
 const TYPE_CONFIG = {
   coverage:      { label: 'Coverage',      dot: 'rgb(33, 111, 138)', bg: 'rgba(33, 111, 138, 0.12)',  border: 'rgba(33, 111, 138, 0.3)'  },
@@ -36,10 +37,8 @@ function formatRelativeTime(date) {
   return `${diffDay}d ago`;
 }
 
-// What a card lets you do, if anything. A request waits on the coworker it names
-// first ('pending_peer'), then on the manager ('pending'), and the person who
-// raised it can take it back from either — so this depends on both the request's
-// stage and who's looking at it.
+// What a card lets you do, if anything: the manager decides anything pending,
+// and whoever raised a request can take it back before then.
 function actionModeFor(request, user) {
   if (!request) return null;
 
@@ -51,19 +50,10 @@ function actionModeFor(request, user) {
     return null;
   }
 
-  const waiting = request.status === 'pending_peer' || request.status === 'pending';
-
-  // Checked first: on a request you raised yourself, withdrawing is the only
-  // thing you could do, whichever stage it's reached.
-  if (waiting && request.staffId === user?.staffId) return 'requester';
-
-  if (request.status === 'pending_peer') {
-    return request.targetStaffId === user?.staffId ? 'peer' : null;
-  }
-  if (request.status === 'pending') {
-    return user?.role === 'manager' ? 'manager' : null;
-  }
-  return null;
+  // A drop request: its requester can withdraw it, the manager decides it.
+  if (request.status !== 'pending') return null;
+  if (request.staffId === user?.staffId) return 'requester';
+  return user?.role === 'manager' ? 'manager' : null;
 }
 
 function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, user, request }) {
@@ -132,23 +122,6 @@ function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, use
                 ↩ Withdrawn
               </span>
             )}
-            {requestStatus === 'declined' && (
-              <span
-                className="text-xs px-2 py-0.5 rounded-full font-medium"
-                style={{ background: 'rgba(200,64,64,0.15)', color: '#f07070', border: '1px solid rgba(200,64,64,0.4)' }}
-              >
-                ✕ Declined by {request.targetName}
-              </span>
-            )}
-            {/* Waiting states, shown to anyone who can't act on it right now. */}
-            {requestStatus === 'pending_peer' && mode !== 'peer' && (
-              <span
-                className="text-xs px-2 py-0.5 rounded-full font-medium"
-                style={{ background: 'rgba(200,148,56,0.15)', color: '#d8a848', border: '1px solid rgba(200,148,56,0.4)' }}
-              >
-                Awaiting {request.targetName}
-              </span>
-            )}
             {requestStatus === 'pending' && !isManager && (
               <span
                 className="text-xs px-2 py-0.5 rounded-full font-medium"
@@ -182,18 +155,18 @@ function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, use
         {mode && mode !== 'requester' && (
           <div className="flex gap-2 mb-2">
             <button
-              onClick={() => onApprove(notif.requestId, mode)}
+              onClick={() => onApprove(notif.requestId)}
               className="text-xs px-3 py-1.5 rounded cursor-pointer hover:opacity-80 transition-opacity font-medium"
               style={{ background: 'rgba(74,124,94,0.2)', color: '#6ab888', border: '1px solid rgba(74,124,94,0.4)' }}
             >
-              {mode === 'peer' ? '✓ Accept' : '✓ Approve'}
+              ✓ Approve
             </button>
             <button
-              onClick={() => onDeny(notif.requestId, mode)}
+              onClick={() => onDeny(notif.requestId)}
               className="text-xs px-3 py-1.5 rounded cursor-pointer hover:opacity-80 transition-opacity font-medium"
               style={{ background: 'rgba(200,64,64,0.15)', color: '#f07070', border: '1px solid rgba(200,64,64,0.4)' }}
             >
-              {mode === 'peer' ? '✕ Decline' : '✕ Deny'}
+              ✕ Deny
             </button>
           </div>
         )}
@@ -213,8 +186,8 @@ function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, use
 }
 
 export default function NotificationsPage() {
-  const { notifications, unreadCount, dismiss, dismissAll } = useNotifications();
-  const { requests, acceptPeerRequest, declinePeerRequest, withdrawRequest, approveRequest, denyRequest } = useRequests();
+  const { notifications, dismiss, dismissAll } = useNotifications();
+  const { requests, withdrawRequest, approveRequest, denyRequest } = useRequests();
   const { user } = useAuth();
   const [actionError, setActionError] = useState('');
 
@@ -223,25 +196,26 @@ export default function NotificationsPage() {
     return requests.find(r => r.id === notif.requestId) ?? null;
   }
 
-  // 'peer' accepts on the coworker's behalf and only moves the request along;
-  // 'manager' is the decision that actually rewrites the schedule.
-  async function handleApprove(id, mode) {
+  async function handleApprove(id) {
     setActionError('');
+    const isPickup = requests.find(r => r.id === id)?.type === 'pickup';
     try {
-      if (mode === 'peer') await acceptPeerRequest(id);
-      else await approveRequest(id);
-    } catch {
-      setActionError(mode === 'peer'
-        ? 'Could not accept that request. Please refresh and try again.'
-        : 'Could not fully apply that approval. It may not have saved — please refresh and try again.');
+      await approveRequest(id);
+      // An approved shift pickup needs nothing more from the manager, so its
+      // card clears itself. Only after the approval went through — if it threw,
+      // the card stays so they can see what failed and try again.
+      if (isPickup) {
+        notifications.filter(n => n.requestId === id).forEach(n => dismiss(n.id));
+      }
+    } catch (err) {
+      setActionError(err?.message || 'Could not fully apply that approval. It may not have saved — please refresh and try again.');
     }
   }
 
-  async function handleDeny(id, mode) {
+  async function handleDeny(id) {
     setActionError('');
     try {
-      if (mode === 'peer') await declinePeerRequest(id);
-      else await denyRequest(id);
+      await denyRequest(id);
     } catch {
       setActionError('Could not update that request. Please refresh and try again.');
     }
@@ -266,27 +240,15 @@ export default function NotificationsPage() {
         <div>
           <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
             Notifications
-            {unreadCount > 0 && (
-              <span
-                className="ml-2 text-sm px-2 py-0.5 rounded-full font-semibold"
-                style={{ background: 'var(--color-accent)', color: 'white' }}
-              >
-                {unreadCount}
-              </span>
-            )}
           </h2>
           <p className="text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
             Shift changes, coverage requests, new events, and alerts
           </p>
         </div>
         {notifications.length > 0 && (
-          <button
-            onClick={dismissAll}
-            className="text-sm px-4 py-2 rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
-            style={{ background: 'var(--color-button)', color: 'var(--color-button-text)', border: 'none' }}
-          >
+          <RippleButton onClick={dismissAll} className="text-sm px-4 py-2 rounded-lg shrink-0">
             Dismiss all
-          </button>
+          </RippleButton>
         )}
       </div>
 

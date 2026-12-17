@@ -7,8 +7,7 @@ const { sendWriteError } = require("../utils/respond");
 const { unknownStaffIds } = require("../utils/roster");
 const { validateDateString, validateNote } = require("../utils/validate");
 const {
-  notifyRequestSubmitted, notifyPeerAccepted, notifyPeerDeclined, notifyRequestWithdrawn,
-  notifyPickupClaimed,
+  notifyRequestSubmitted, notifyRequestWithdrawn, notifyPickupClaimed,
 } = require("../utils/notify");
 
 // ── Shift board helpers ──────────────────────────────────────────────────────
@@ -78,8 +77,7 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
   try {
     const {
-      type, staffId, staffName, targetStaffId, targetName, date, dayLabel, note,
-      requesterShifts, targetShifts, requesterShift, targetShift,
+      type, staffId, staffName, date, dayLabel, note, requesterShifts, requesterShift,
     } = req.body;
     // An employee may only file requests as themselves.
     if (req.user.role !== "manager" && staffId !== req.user.staffId) {
@@ -127,70 +125,34 @@ router.post("/", async (req, res) => {
       return res.status(201).json(request);
     }
 
-    // Nobody can cover for themselves or swap with themselves — there is no
-    // meaningful result, and the approval path assumes the two are different
-    // people. Both its branches strip the shift from the requester and then add
-    // it to the target; when those are the same person, the first assignment
-    // wins and the second never runs. A self-targeted cover therefore *deletes*
-    // the shift, and a self-targeted swap naming two of your own shifts leaves
-    // one duplicated and the other gone.
-    //
-    // Refused here rather than resolved downstream because there is no correct
-    // answer to compute: the request is meaningless, not ambiguous. The UI never
-    // offers it (the candidate list excludes anyone already working that day),
-    // so this closes a hand-crafted request rather than an ordinary mistake.
-    if (targetStaffId != null && targetStaffId === staffId) {
-      return res.status(400).json({
-        error: "You can't ask yourself to cover or swap a shift.",
-      });
+    // Otherwise a drop-shift request, straight to the manager.
+    if (type !== "time_off") {
+      return res.status(400).json({ error: "type must be time_off or pickup" });
     }
 
-    // Both people have to actually be on the roster.
-    //
-    // A `pending_peer` request can only be advanced or declined by the named
-    // target — the transition carries `targetStaffId: req.user.staffId` inside
-    // its update filter. Name somebody who does not exist and nobody can ever
-    // satisfy that, so the request waits forever: invisible to the manager
-    // because it never reaches their queue, and inexplicable to the requester.
-    // Withdrawal still works, so it is recoverable, but only if they notice.
-    //
-    // `staffId` is checked too. An employee's own id comes from their verified
-    // session, but a manager may file on somebody's behalf, and that id is
-    // taken from the body.
-    const missing = await unknownStaffIds([staffId, targetStaffId]);
+    // `staffId` is checked against the roster: an employee's own id comes from
+    // their verified session, but a manager may file on somebody's behalf, and
+    // that id is taken from the body.
+    const missing = await unknownStaffIds([staffId]);
     if (missing.length) {
-      return res.status(400).json({
-        error: `No staff member with id ${missing.join(", ")}`,
-      });
+      return res.status(400).json({ error: `No staff member with id ${missing.join(", ")}` });
     }
-    // The starting state is derived from the request, never taken from the
-    // client: a request that names a coworker has to clear that coworker first,
-    // while a drop-shift request goes straight to the manager.
-    const status = targetStaffId != null ? "pending_peer" : "pending";
 
-    // Kept as sent: this is a record of what the two people saw and agreed to,
-    // not an authority claim. A requester who faked it would only break their own
-    // request, since approval compares it against the live schedule and refuses
-    // on any mismatch.
+    // Kept as sent: a record of what the requester saw. Faking it would only
+    // break their own request, since approval compares it against the live
+    // schedule and refuses on any mismatch.
     const isShift = s =>
       s && Number.isFinite(Number(s.start)) && Number.isFinite(Number(s.end));
-    const one = s => (isShift(s) ? { start: Number(s.start), end: Number(s.end) } : undefined);
-    const snapshot = shifts =>
-      Array.isArray(shifts) ? shifts.filter(isShift).map(one) : undefined;
-
     const request = await Request.create({
-      type, status, staffId, staffName, targetStaffId, targetName, date, dayLabel, note,
-      requesterShifts: snapshot(requesterShifts),
-      targetShifts: snapshot(targetShifts),
-      // The one shift changing hands. Only meaningful for cover/swap — a drop
-      // gives up the whole day, so it's ignored there even if sent.
-      requesterShift: type === "time_off" ? undefined : one(requesterShift),
-      targetShift: type === "time_off" ? undefined : one(targetShift),
+      type, status: "pending", staffId, staffName, date, dayLabel, note,
+      requesterShifts: Array.isArray(requesterShifts)
+        ? requesterShifts.filter(isShift).map(sh => ({ start: Number(sh.start), end: Number(sh.end) }))
+        : undefined,
     });
 
-    // Announced from here rather than by the client: this notification is
-    // addressed to someone else and carries the requestId that drives the
-    // Accept/Approve buttons, so its wording can't be left to the submitter.
+    // Announced from here rather than by the client: the manager's copy carries
+    // the requestId that drives the Approve button, so its wording can't be left
+    // to the submitter.
     await notifyRequestSubmitted(request);
 
     res.status(201).json(request);
@@ -198,24 +160,6 @@ router.post("/", async (req, res) => {
     sendWriteError(res, err);
   }
 });
-
-// PATCH /api/requests/:id
-// Three distinct transitions live here, each with its own authority:
-//
-//   pending_peer → pending | declined       the named coworker accepts or declines
-//   pending      → approved | denied        the manager decides
-//   pending_peer
-//   or pending   → withdrawn                the person who asked takes it back
-//
-// All are written as a precondition inside the update query rather than a
-// read-then-write, so they're atomic — two clients acting at the same moment
-// can't both succeed. That matters most for the manager leg, because approving
-// a 'cover' request appends the requester's shifts to the target and applying
-// it twice would double-book them.
-//
-// Withdrawal is allowed from either waiting state because nothing has touched the
-// schedule yet — the change only happens on manager approval. Once a request is
-// decided it's terminal, so there's nothing left to take back.
 
 // POST /api/requests/:id/claim
 // Pick up a shift from the board. The precondition lives in the update filter,
@@ -273,37 +217,44 @@ router.post("/:id/claim", async (req, res) => {
   }
 });
 
+// PATCH /api/requests/:id
+// Two transitions live here, each with its own authority:
+//
+//   pending → approved | denied     the manager decides (a denied pickup goes
+//                                   back to 'open' rather than ending)
+//   pending → withdrawn             the requester takes back a drop request
+//   open    → withdrawn             the poster takes a board post down
+//
+// Both are written as a precondition inside the update query rather than a
+// read-then-write, so they're atomic — two clients acting at the same moment
+// can't both succeed.
+
 const MANAGER_DECISIONS = ["approved", "denied"];
-const PEER_DECISIONS = ["pending", "declined"]; // 'pending' == the peer accepted
 const WITHDRAWN = "withdrawn";
-const WAITING_STATES = ["pending_peer", "pending"];
 
 router.patch("/:id", async (req, res) => {
   try {
     const { status } = req.body;
     const isWithdrawal = status === WITHDRAWN;
     const isManagerDecision = MANAGER_DECISIONS.includes(status);
-    const isPeerDecision = PEER_DECISIONS.includes(status);
 
-    if (!isManagerDecision && !isPeerDecision && !isWithdrawal) {
-      const all = [...PEER_DECISIONS, ...MANAGER_DECISIONS, WITHDRAWN].join(", ");
-      return res.status(400).json({ error: `status must be one of: ${all}` });
+    if (!isManagerDecision && !isWithdrawal) {
+      return res.status(400).json({ error: `status must be one of: ${[...MANAGER_DECISIONS, WITHDRAWN].join(", ")}` });
     }
 
     let filter;
     if (isWithdrawal) {
       // Matching on staffId authorizes and guards in one query: only the person
-      // who raised the request can withdraw it, and only while it's still
-      // waiting on somebody. A manager has no staffId, so this never matches for
-      // them — they deny rather than withdraw.
+      // who raised it can take it back, and only before a decision. A manager
+      // has no staffId, so this never matches for them — they deny instead.
       //
-      // A shift board post is the exception: it can only come down while it's
-      // still 'open'. Once someone has picked it up it's the manager's call.
+      // A board post can only come down while it's still 'open'. Once someone
+      // has picked it up it's the manager's call.
       filter = {
         _id: req.params.id,
         staffId: req.user?.staffId ?? null,
         $or: [
-          { type: { $ne: "pickup" }, status: { $in: WAITING_STATES } },
+          { type: { $ne: "pickup" }, status: "pending" },
           { type: "pickup", status: "open" },
         ],
       };
@@ -323,15 +274,6 @@ router.patch("/:id", async (req, res) => {
         );
         if (reopened) return res.json(reopened);
       }
-    } else {
-      // Matching on targetStaffId does the authorization and the state guard in
-      // the same query: only the coworker the request actually names can accept
-      // or decline it, and only while it's still waiting on them.
-      filter = {
-        _id: req.params.id,
-        status: "pending_peer",
-        targetStaffId: req.user?.staffId ?? null,
-      };
     }
 
     // Captured before the update, because a withdrawal needs to know who was
@@ -350,9 +292,6 @@ router.patch("/:id", async (req, res) => {
       const existing = await Request.findById(req.params.id);
       if (!existing) return res.status(404).json({ error: "Not found" });
 
-      if (isPeerDecision && existing.status === "pending_peer") {
-        return res.status(403).json({ error: "This request wasn't sent to you" });
-      }
       if (isWithdrawal && existing.type === "pickup" && existing.status === "pending"
         && existing.staffId === req.user?.staffId) {
         return res.status(409).json({
@@ -360,23 +299,13 @@ router.patch("/:id", async (req, res) => {
           status: existing.status,
         });
       }
-      if (isWithdrawal && WAITING_STATES.includes(existing.status)) {
+      if (isWithdrawal && ["pending", "open"].includes(existing.status)) {
         return res.status(403).json({ error: "You can only withdraw your own request" });
       }
       return res.status(409).json({
         error: `This request was already ${existing.status}.`,
         status: existing.status,
       });
-    }
-
-    // The peer leg is announced here for the same reason as submission: the
-    // coworker acting is an employee, and the notification it produces is what
-    // puts the request on the manager's desk with an Approve button. The
-    // manager's own decision still notifies from the client, where it stays
-    // ordered behind the schedule mutation it describes.
-    if (isPeerDecision) {
-      if (status === "pending") await notifyPeerAccepted(request);
-      else await notifyPeerDeclined(request);
     }
 
     // Whoever was waiting on it needs to know it's off — the coworker staring at

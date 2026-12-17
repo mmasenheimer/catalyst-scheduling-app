@@ -175,9 +175,6 @@ export default function RequestTimeOffPage() {
       >
         {/* Shift date */}
         <div>
-          <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text)' }}>
-            Shift to Drop <span style={{ color: 'var(--color-red)' }}>*</span>
-          </label>
           {/* Wait for real schedules before mounting the calendar — it picks its
               opening month once, and an all-grey grid mid-load reads as "you
               have no shifts". */}

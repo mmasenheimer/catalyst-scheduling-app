@@ -86,6 +86,7 @@ app.use("/api/settings", requireAuth, require("./routes/settings"));
 const PORT = process.env.PORT || 3001;
 
 db.connect()
+  .then(() => require("./utils/retireSwapRequests").retireSwapRequests())
   .then(() => {
     app.listen(PORT, () => {
       console.log(`REST API listening on http://localhost:${PORT}`);
