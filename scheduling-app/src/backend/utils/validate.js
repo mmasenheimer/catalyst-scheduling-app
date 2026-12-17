@@ -10,8 +10,12 @@
 // error, it silently produces a wrong schedule.
 
 // Availability blocks snap to the half hour, matching the grid employees paint on
-// (see SLOTS in pages/AvailabilityPage.jsx) and the editor's 30-minute snapping.
-const SLOT = 0.5;
+// (see SLOTS in pages/AvailabilityPage.jsx). Schedules — shifts, desk, VR, 1-1s,
+// events, templates — are built in 15-minute steps (STEP in the frontend's
+// utils/scheduleUtils.js). Only the grid is checked here, not the editors' one-hour
+// minimum, so days saved before that rule still save.
+const AVAILABILITY_SLOT = 0.5;
+const SCHEDULE_STEP = 0.25;
 
 // Deliberately clock bounds, not studio hours. Studio hours live in
 // src/data/mockData.js, which this process can't import (frontend ESM vs backend
@@ -31,7 +35,7 @@ const MAX_NOTE_LENGTH = 1000;
 const MAX_ONE_ON_ONE_TEXT = 200;
 
 const isPlainObject = v => v != null && typeof v === "object" && !Array.isArray(v);
-const onGrid = n => Math.abs(n / SLOT - Math.round(n / SLOT)) < 1e-9;
+const onGrid = (n, slot) => Math.abs(n / slot - Math.round(n / slot)) < 1e-9;
 
 /**
  * Validate an availability `days` map: { "0".."6": [{ start, end }, ...] }.
@@ -71,8 +75,8 @@ function validateAvailabilityDays(days) {
       if (start < DAY_START || end > DAY_END) {
         return `${where} (${start}–${end}) is outside the ${DAY_START}–${DAY_END} hour range`;
       }
-      if (!onGrid(start) || !onGrid(end)) {
-        return `${where} (${start}–${end}) must fall on ${SLOT}-hour boundaries`;
+      if (!onGrid(start, AVAILABILITY_SLOT) || !onGrid(end, AVAILABILITY_SLOT)) {
+        return `${where} (${start}–${end}) must fall on half-hour boundaries`;
       }
     }
 
@@ -130,8 +134,8 @@ function validateInterval(iv, where) {
   if (start < DAY_START || end > DAY_END) {
     return `${where} (${start}–${end}) is outside the ${DAY_START}–${DAY_END} hour range`;
   }
-  if (!onGrid(start) || !onGrid(end)) {
-    return `${where} (${start}–${end}) must fall on ${SLOT}-hour boundaries`;
+  if (!onGrid(start, SCHEDULE_STEP) || !onGrid(end, SCHEDULE_STEP)) {
+    return `${where} (${start}–${end}) must fall on 15-minute boundaries`;
   }
   return null;
 }
@@ -278,7 +282,7 @@ const MAX_STAFF_NEEDED = 100;
  * a PATCH can move `start` past an `end` it never mentions.
  *
  * Times reuse validateInterval, so an event is held to the same standard as a
- * shift: finite, ordered, on the half-hour grid, inside a real clock. All three
+ * shift: finite, ordered, on the 15-minute grid, inside a real clock. All three
  * mattered. A backwards event (14→9) still satisfies the overlap test every
  * coverage warning uses — `sh.start < evt.end && sh.end > evt.start` — so a
  * shift of 8–15 reads as covering it and the alerts quietly describe something

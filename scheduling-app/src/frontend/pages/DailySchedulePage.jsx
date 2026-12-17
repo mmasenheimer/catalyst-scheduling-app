@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { useScheduleContext } from '../context/ScheduleContext';
-import { buildAlerts, formatTime, mergeStaffOverrides, removeShiftAndSweep, sweepDutiesAfterResize, clearDaySchedule, withRangeStart, newShiftAt, hourAtPointer, editStampOf, describeEditStamp, formatEditTime, getEventsForDate, toDateStr, stretchShiftsToCoverEvents, mergeStaffShifts, deskBoundsFor, vrBoundsFor, dutyBoundsFor, oneOnOneLabel } from '../utils/scheduleUtils';
+import { buildAlerts, formatTime, mergeStaffOverrides, removeShiftAndSweep, sweepDutiesAfterResize, clearDaySchedule, withRangeStart, newShiftAt, hourAtPointer, editStampOf, describeEditStamp, formatEditTime, getEventsForDate, toDateStr, stretchShiftsToCoverEvents, mergeStaffShifts, deskBoundsFor, vrBoundsFor, dutyBoundsFor, oneOnOneLabel, snapStep, STEP, MIN_BAR_LEN, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { HOURS_START, HOURS_END, EVENT_TYPES } from '../../data/mockData';
 // Availability comes from ScheduleContext (backed by the database), not from a
 // hardcoded file — see the note on `availability` in hooks/useSchedule.js.
@@ -23,7 +23,6 @@ const TOTAL_HOURS = HOURS_END - HOURS_START;
 const HOUR_MARKS      = Array.from({ length: TOTAL_HOURS - 1 }, (_, i) => HOURS_START + i + 1);
 const HALF_HOUR_MARKS = Array.from({ length: TOTAL_HOURS }, (_, i) => HOURS_START + i + 0.5);
 
-function snapHalf(h)        { return Math.round(h * 2) / 2; }
 function clamp(v, lo, hi)   { return Math.max(lo, Math.min(hi, v)); }
 
 function normalizeStaff(s) {
@@ -59,7 +58,7 @@ function firstFreeSlot(bars, duration, from = HOURS_START, to = HOURS_END, avoid
   while (start + duration <= to) {
     if (!bars.some(b => start < b.end && start + duration > b.start) &&
         !avoid.some(b => start < b.end && start + duration > b.start)) return start;
-    start = snapHalf(start + 0.5);
+    start = snapStep(start + STEP);
   }
   return null;
 }
@@ -625,7 +624,7 @@ function DragChip({ label, isActive, color, borderColor, bg, icon, onDragStart, 
 
 // ── Edit modal ─────────────────────────────────────────────────────────────────
 
-const TIME_STEPS  = Array.from({ length: (HOURS_END - HOURS_START) * 2 + 1 }, (_, i) => HOURS_START + i * 0.5);
+const TIME_STEPS = timeSteps(HOURS_START, HOURS_END);
 
 function TimeSelect({ value, onChange, min, max }) {
   const opts = TIME_STEPS.filter(t => t >= (min ?? HOURS_START) && t <= (max ?? HOURS_END));
@@ -710,11 +709,11 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
             <>
               <div>
                 <label style={fieldLabel}>Shift Start</label>
-                <TimeSelect value={form.shiftStart} onChange={v => setForm(f => { const r = withRangeStart({ start: f.shiftStart, end: f.shiftEnd }, v); return { ...f, shiftStart: r.start, shiftEnd: r.end }; })} max={HOURS_END - 0.5} />
+                <TimeSelect value={form.shiftStart} onChange={v => setForm(f => { const r = withRangeStart({ start: f.shiftStart, end: f.shiftEnd }, v); return { ...f, shiftStart: r.start, shiftEnd: r.end }; })} max={HOURS_END - MIN_BAR_LEN} />
               </div>
               <div>
                 <label style={fieldLabel}>Shift End</label>
-                <TimeSelect value={form.shiftEnd} onChange={v => setForm(f => ({ ...f, shiftEnd: Math.max(v, f.shiftStart + 0.5) }))} min={form.shiftStart + 0.5} />
+                <TimeSelect value={form.shiftEnd} onChange={v => setForm(f => ({ ...f, shiftEnd: Math.max(v, f.shiftStart + MIN_BAR_LEN) }))} min={form.shiftStart + MIN_BAR_LEN} />
               </div>
             </>
           )}
@@ -722,11 +721,11 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
             <>
               <div>
                 <label style={fieldLabel}>Desk Start</label>
-                <TimeSelect value={form.deskStart} onChange={v => setForm(f => ({ ...f, deskStart: Math.min(v, f.deskEnd - 0.5) }))} min={shiftBounds?.min} max={form.deskEnd - 0.5} />
+                <TimeSelect value={form.deskStart} onChange={v => setForm(f => ({ ...f, deskStart: Math.min(v, f.deskEnd - MIN_BAR_LEN) }))} min={shiftBounds?.min} max={form.deskEnd - MIN_BAR_LEN} />
               </div>
               <div>
                 <label style={fieldLabel}>Desk End</label>
-                <TimeSelect value={form.deskEnd} onChange={v => setForm(f => ({ ...f, deskEnd: Math.max(v, f.deskStart + 0.5) }))} min={form.deskStart + 0.5} max={shiftBounds?.max} />
+                <TimeSelect value={form.deskEnd} onChange={v => setForm(f => ({ ...f, deskEnd: Math.max(v, f.deskStart + MIN_BAR_LEN) }))} min={form.deskStart + MIN_BAR_LEN} max={shiftBounds?.max} />
               </div>
             </>
           )}
@@ -734,11 +733,11 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
             <>
               <div>
                 <label style={fieldLabel}>VR Start</label>
-                <TimeSelect value={form.vrStart} onChange={v => setForm(f => ({ ...f, vrStart: Math.min(v, f.vrEnd - 0.5) }))} min={shiftBounds?.min} max={form.vrEnd - 0.5} />
+                <TimeSelect value={form.vrStart} onChange={v => setForm(f => ({ ...f, vrStart: Math.min(v, f.vrEnd - MIN_BAR_LEN) }))} min={shiftBounds?.min} max={form.vrEnd - MIN_BAR_LEN} />
               </div>
               <div>
                 <label style={fieldLabel}>VR End</label>
-                <TimeSelect value={form.vrEnd} onChange={v => setForm(f => ({ ...f, vrEnd: Math.max(v, f.vrStart + 0.5) }))} min={form.vrStart + 0.5} max={shiftBounds?.max} />
+                <TimeSelect value={form.vrEnd} onChange={v => setForm(f => ({ ...f, vrEnd: Math.max(v, f.vrStart + MIN_BAR_LEN) }))} min={form.vrStart + MIN_BAR_LEN} max={shiftBounds?.max} />
               </div>
             </>
           )}
@@ -766,11 +765,11 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
               <div className="flex gap-3">
                 <div className="flex-1">
                   <label style={fieldLabel}>Start</label>
-                  <TimeSelect value={form.oooStart} onChange={v => setForm(f => ({ ...f, oooStart: Math.min(v, f.oooEnd - 0.5) }))} max={form.oooEnd - 0.5} />
+                  <TimeSelect value={form.oooStart} onChange={v => setForm(f => ({ ...f, oooStart: Math.min(v, f.oooEnd - MIN_BAR_LEN) }))} max={form.oooEnd - MIN_BAR_LEN} />
                 </div>
                 <div className="flex-1">
                   <label style={fieldLabel}>End</label>
-                  <TimeSelect value={form.oooEnd} onChange={v => setForm(f => ({ ...f, oooEnd: Math.max(v, f.oooStart + 0.5) }))} min={form.oooStart + 0.5} />
+                  <TimeSelect value={form.oooEnd} onChange={v => setForm(f => ({ ...f, oooEnd: Math.max(v, f.oooStart + MIN_BAR_LEN) }))} min={form.oooStart + MIN_BAR_LEN} />
                 </div>
               </div>
             </>
@@ -790,11 +789,11 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
               <div className="flex gap-3">
                 <div className="flex-1">
                   <label style={fieldLabel}>Start</label>
-                  <TimeSelect value={form.start} onChange={v => setForm(f => ({ ...f, start: Math.min(v, f.end - 0.5) }))} max={form.end - 0.5} />
+                  <TimeSelect value={form.start} onChange={v => setForm(f => ({ ...f, start: Math.min(v, f.end - EVENT_MIN_LEN) }))} max={form.end - EVENT_MIN_LEN} />
                 </div>
                 <div className="flex-1">
                   <label style={fieldLabel}>End</label>
-                  <TimeSelect value={form.end} onChange={v => setForm(f => ({ ...f, end: Math.max(v, f.start + 0.5) }))} min={form.start + 0.5} />
+                  <TimeSelect value={form.end} onChange={v => setForm(f => ({ ...f, end: Math.max(v, f.start + EVENT_MIN_LEN) }))} min={form.start + EVENT_MIN_LEN} />
                 </div>
               </div>
               <div>
@@ -1220,7 +1219,7 @@ export default function DailySchedulePage() {
 
     if (activeDragType === 'shift') {
       const duration = 2;
-      const start = snapHalf(clamp(rawHours - duration / 2, HOURS_START, HOURS_END - duration));
+      const start = snapStep(clamp(rawHours - duration / 2, HOURS_START, HOURS_END - duration));
       const end = start + duration;
       const valid = !person.shifts.some(s => start < s.end && end > s.start);
       setPreviewInfo({ staffIndex: rowIndex, start, end, valid });
@@ -1231,7 +1230,7 @@ export default function DailySchedulePage() {
         setPreviewInfo({ staffIndex: rowIndex, start: null, end: null, valid: false });
         return;
       }
-      const start = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+      const start = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
       const end = start + duration;
       const personEvents = todayEvents.filter(ev => ev.assignedStaff.includes(person.id));
       const valid = !person.deskShifts.some(d => start < d.end && end > d.start) &&
@@ -1245,7 +1244,7 @@ export default function DailySchedulePage() {
         setPreviewInfo({ staffIndex: rowIndex, start: null, end: null, valid: false });
         return;
       }
-      const start = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+      const start = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
       const end = start + duration;
       const personEvents = todayEvents.filter(ev => ev.assignedStaff.includes(person.id));
       // Desk counts as a conflict as well as other VR turns: separate rooms, so
@@ -1266,7 +1265,7 @@ export default function DailySchedulePage() {
         setPreviewInfo({ staffIndex: rowIndex, start: null, end: null, valid: false });
         return;
       }
-      const start = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+      const start = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
       const end = start + duration;
       const personEvents = todayEvents.filter(ev => ev.assignedStaff.includes(person.id));
       const valid = !(person.oneOnOnes ?? []).some(o => start < o.end && end > o.start) &&
@@ -1309,8 +1308,8 @@ export default function DailySchedulePage() {
         const next = [...prev];
         const p = { ...next[staffIndex], shifts: [...next[staffIndex].shifts] };
         const s = { ...p.shifts[shiftIndex] };
-        if (mode === 'left')  s.start = snapHalf(clamp(initialStart + delta, HOURS_START, initialEnd - 0.5));
-        else                   s.end   = snapHalf(clamp(initialEnd   + delta, initialStart + 0.5, HOURS_END));
+        if (mode === 'left')  s.start = snapStep(clamp(initialStart + delta, HOURS_START, initialEnd - MIN_BAR_LEN));
+        else                   s.end   = snapStep(clamp(initialEnd   + delta, initialStart + MIN_BAR_LEN, HOURS_END));
         if (!otherShifts.some(os => s.start < os.end && s.end > os.start)) p.shifts[shiftIndex] = s;
         next[staffIndex] = p;
         return next;
@@ -1357,8 +1356,8 @@ export default function DailySchedulePage() {
         const next = [...prev];
         const p = { ...next[staffIndex], deskShifts: [...next[staffIndex].deskShifts] };
         const d = { ...p.deskShifts[deskIndex] };
-        if (mode === 'left')  d.start = snapHalf(clamp(initialStart + delta, shiftLo, initialEnd - 0.5));
-        else                   d.end   = snapHalf(clamp(initialEnd   + delta, initialStart + 0.5, shiftHi));
+        if (mode === 'left')  d.start = snapStep(clamp(initialStart + delta, shiftLo, initialEnd - MIN_BAR_LEN));
+        else                   d.end   = snapStep(clamp(initialEnd   + delta, initialStart + MIN_BAR_LEN, shiftHi));
         if (!otherDesks.some(od => d.start < od.end && d.end > od.start) &&
             !personEvents.some(ev => d.start < ev.end && d.end > ev.start)) p.deskShifts[deskIndex] = d;
         next[staffIndex] = p;
@@ -1391,8 +1390,8 @@ export default function DailySchedulePage() {
 
     function onMove(me) {
       const delta = ((me.clientX - startX) / timelineWidth) * TOTAL_HOURS;
-      if (mode === 'left') updateEvent(eventId, { start: snapHalf(clamp(initialStart + delta, HOURS_START, initialEnd - 0.5)) });
-      else                  updateEvent(eventId, { end:   snapHalf(clamp(initialEnd   + delta, initialStart + 0.5, HOURS_END)) });
+      if (mode === 'left') updateEvent(eventId, { start: snapStep(clamp(initialStart + delta, HOURS_START, initialEnd - EVENT_MIN_LEN)) });
+      else                  updateEvent(eventId, { end:   snapStep(clamp(initialEnd   + delta, initialStart + EVENT_MIN_LEN, HOURS_END)) });
     }
     function onUp() {
       setActiveBar(null);
@@ -1439,8 +1438,8 @@ export default function DailySchedulePage() {
         const next = [...prev];
         const p = { ...next[staffIndex], vrShifts: [...next[staffIndex].vrShifts] };
         const v = { ...p.vrShifts[vrIndex] };
-        if (mode === 'left')  v.start = snapHalf(clamp(initialStart + delta, shiftLo, initialEnd - 0.5));
-        else                  v.end   = snapHalf(clamp(initialEnd   + delta, initialStart + 0.5, shiftHi));
+        if (mode === 'left')  v.start = snapStep(clamp(initialStart + delta, shiftLo, initialEnd - MIN_BAR_LEN));
+        else                  v.end   = snapStep(clamp(initialEnd   + delta, initialStart + MIN_BAR_LEN, shiftHi));
         if (!otherVrs.some(ov => v.start < ov.end && v.end > ov.start) &&
             !personEvents.some(ev => v.start < ev.end && v.end > ev.start)) p.vrShifts[vrIndex] = v;
         next[staffIndex] = p;
@@ -1490,8 +1489,8 @@ export default function DailySchedulePage() {
         const next = [...prev];
         const p = { ...next[staffIndex], oneOnOnes: [...next[staffIndex].oneOnOnes] };
         const o = { ...p.oneOnOnes[oneOnOneIndex] };
-        if (mode === 'left')  o.start = snapHalf(clamp(initialStart + delta, shiftLo, initialEnd - 0.5));
-        else                  o.end   = snapHalf(clamp(initialEnd   + delta, initialStart + 0.5, shiftHi));
+        if (mode === 'left')  o.start = snapStep(clamp(initialStart + delta, shiftLo, initialEnd - MIN_BAR_LEN));
+        else                  o.end   = snapStep(clamp(initialEnd   + delta, initialStart + MIN_BAR_LEN, shiftHi));
         if (!otherOoos.some(oo => o.start < oo.end && o.end > oo.start) &&
             !otherDuties.some(d => o.start < d.end && o.end > d.start) &&
             !personEvents.some(ev => o.start < ev.end && o.end > ev.start)) p.oneOnOnes[oneOnOneIndex] = o;
@@ -1655,7 +1654,7 @@ export default function DailySchedulePage() {
     const sameRow = staffIndex === rowIndex;
 
     if (type === 'shift') {
-      const newStart = snapHalf(clamp(rawHours - duration / 2, HOURS_START, HOURS_END - duration));
+      const newStart = snapStep(clamp(rawHours - duration / 2, HOURS_START, HOURS_END - duration));
       const newEnd   = newStart + duration;
       if (sameRow) {
         setPreviewInfo(null);
@@ -1683,7 +1682,7 @@ export default function DailySchedulePage() {
           const p = { ...next[staffIndex], deskShifts: [...next[staffIndex].deskShifts] };
           const host = p.shifts.find(sh => rawHours >= sh.start && rawHours <= sh.end);
           if (!host) return prev;
-          const newStart   = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+          const newStart   = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
           const newEnd     = newStart + duration;
           const otherDesks = p.deskShifts.filter((_, j) => j !== deskIndex);
           const personEvts = todayEvents.filter(ev => ev.assignedStaff.includes(p.id));
@@ -1701,7 +1700,7 @@ export default function DailySchedulePage() {
           setPreviewInfo({ staffIndex: rowIndex, start: null, end: null, valid: false });
           return;
         }
-        const newStart   = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+        const newStart   = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
         const newEnd     = newStart + duration;
         const targetEvts = todayEvents.filter(ev => ev.assignedStaff.includes(target.id));
         const valid      = !target.deskShifts.some(d => newStart < d.end && newEnd > d.start) &&
@@ -1717,7 +1716,7 @@ export default function DailySchedulePage() {
           const p = { ...next[staffIndex], vrShifts: [...next[staffIndex].vrShifts] };
           const host = p.shifts.find(sh => rawHours >= sh.start && rawHours <= sh.end);
           if (!host) return prev;
-          const newStart   = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+          const newStart   = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
           const newEnd     = newStart + duration;
           const otherVrs   = p.vrShifts.filter((_, j) => j !== vrIndex);
           const personEvts = todayEvents.filter(ev => ev.assignedStaff.includes(p.id));
@@ -1736,7 +1735,7 @@ export default function DailySchedulePage() {
           setPreviewInfo({ staffIndex: rowIndex, start: null, end: null, valid: false });
           return;
         }
-        const newStart   = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+        const newStart   = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
         const newEnd     = newStart + duration;
         const targetEvts = todayEvents.filter(ev => ev.assignedStaff.includes(target.id));
         const valid      = !target.vrShifts.some(v => newStart < v.end && newEnd > v.start) &&
@@ -1754,7 +1753,7 @@ export default function DailySchedulePage() {
           const p = { ...next[staffIndex], oneOnOnes: [...next[staffIndex].oneOnOnes] };
           const host = p.shifts.find(sh => rawHours >= sh.start && rawHours <= sh.end);
           if (!host) return prev;
-          const newStart   = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+          const newStart   = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
           const newEnd     = newStart + duration;
           const otherOoos  = p.oneOnOnes.filter((_, j) => j !== oneOnOneIndex);
           const personEvts = todayEvents.filter(ev => ev.assignedStaff.includes(p.id));
@@ -1774,7 +1773,7 @@ export default function DailySchedulePage() {
           setPreviewInfo({ staffIndex: rowIndex, start: null, end: null, valid: false });
           return;
         }
-        const newStart   = snapHalf(clamp(rawHours - duration / 2, host.start, host.end - duration));
+        const newStart   = snapStep(clamp(rawHours - duration / 2, host.start, host.end - duration));
         const newEnd     = newStart + duration;
         const targetEvts = todayEvents.filter(ev => ev.assignedStaff.includes(target.id));
         const valid      = !(target.oneOnOnes ?? []).some(o => newStart < o.end && newEnd > o.start) &&

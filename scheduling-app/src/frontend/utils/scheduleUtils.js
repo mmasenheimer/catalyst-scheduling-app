@@ -1,5 +1,24 @@
 import { staffingTargetsByDay, deskHoursByDay, vrHoursByDay, HOURS_START, HOURS_END } from '../../data/mockData';
 
+// ── Time grid ────────────────────────────────────────────────────────────────
+// Schedules are built in 15-minute steps. Shifts, desk, VR and 1-1 turns are at
+// least an hour long (then any 15-minute step past that); events keep their
+// 30-minute minimum. The server checks the 15-minute grid (backend
+// utils/validate.js) but not the minimums, so days saved before this — with
+// half-hour desk turns and the like — still save. Employees' availability stays
+// on the half hour; see AvailabilityPage.
+export const STEP = 0.25;
+export const MIN_BAR_LEN = 1;
+export const EVENT_MIN_LEN = 0.5;
+
+/** Round an hour value to the nearest 15 minutes. */
+export function snapStep(h) { return Math.round(h / STEP) * STEP; }
+
+/** Every 15-minute time from `from` to `to`, inclusive — the pickers' options. */
+export function timeSteps(from, to) {
+  return Array.from({ length: Math.round((to - from) / STEP) + 1 }, (_, i) => from + i * STEP);
+}
+
 /** Format a Date as a local YYYY-MM-DD string (matches the key daySchedules is stored under) */
 export function toDateStr(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -780,7 +799,7 @@ function dutyGapAlerts(staff, kind, dow) {
     });
     gapStart = null;
   };
-  for (let h = window.start; h < window.end; h += 0.5) {
+  for (let h = window.start; h < window.end; h += STEP) {
     const covered = staff.some(s => (s[field] ?? []).some(d => d.start <= h && d.end > h));
     if (!covered) {
       if (gapStart === null) gapStart = h;
@@ -859,16 +878,26 @@ function perPersonDutyAlerts(person, events, disabledDuties) {
 export function buildAlerts(staff, events, dow = 1, { disabledDuties } = {}) {
   const alerts = [];
 
-  for (let h = HOURS_START; h < HOURS_END; h += 0.5) {
+  // Checked every 15 minutes, so a gap left by a shift ending at :15 is caught.
+  // A run of slots short by the same amount is one alert covering the whole run,
+  // rather than one line per quarter hour.
+  let run = null;   // { start, end, count, target }
+  const flush = () => {
+    if (!run) return;
+    alerts.push({
+      type: 'understaffed',
+      text: `Understaffed ${formatTime(run.start)}–${formatTime(run.end)}: ${run.count}/${run.target} staff.`,
+    });
+    run = null;
+  };
+  for (let h = HOURS_START; h < HOURS_END; h += STEP) {
     const count = getStaffCount(staff, h);
     const target = getTarget(h, dow);
-    if (count < target) {
-      alerts.push({
-        type: 'understaffed',
-        text: `Understaffed ${formatTime(h)}–${formatTime(h + 0.5)}: ${count}/${target} staff.`,
-      });
-    }
+    if (count >= target) { flush(); continue; }
+    if (run && run.count === count && run.target === target && run.end === h) run.end = h + STEP;
+    else { flush(); run = { start: h, end: h + STEP, count, target }; }
   }
+  flush();
 
   // Coverage gaps and double-staffing, for the staffed posts only (desk and VR).
   // 1-1s are excluded by COVERAGE_DUTY_KINDS: nothing requires one to happen, and
@@ -1018,17 +1047,17 @@ export function describeEditStamp(stamp, finalized, now = new Date()) {
 export function withRangeStart(range, start) {
   if (start < range.end) return { start, end: range.end };
   const end = Math.min(start + (range.end - range.start), HOURS_END);
-  return { start: Math.min(start, end - 0.5), end };
+  return { start: Math.min(start, end - MIN_BAR_LEN), end };
 }
 
 /**
  * Starting times for a shift created from the right-click menu: from the
- * clicked hour, rounded down to the half hour, running four hours (cut short at
+ * clicked hour, rounded down to the 15 minutes, running four hours (cut short at
  * closing). Without a click position — the name column — it defaults to 9–5.
  */
 export function newShiftAt(hour = null) {
   if (hour == null) return { start: Math.max(9, HOURS_START), end: Math.min(17, HOURS_END) };
-  const start = Math.min(Math.max(Math.floor(hour * 2) / 2, HOURS_START), HOURS_END - 0.5);
+  const start = Math.min(Math.max(Math.floor(hour / STEP) * STEP, HOURS_START), HOURS_END - MIN_BAR_LEN);
   return { start, end: Math.min(start + 4, HOURS_END) };
 }
 

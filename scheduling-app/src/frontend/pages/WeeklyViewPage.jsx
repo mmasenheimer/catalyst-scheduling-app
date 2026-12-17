@@ -3,7 +3,7 @@ import { useScheduleContext } from '../context/ScheduleContext';
 import { useTemplates } from '../context/TemplatesContext';
 import { useDragAutoScroll } from '../hooks/useDragAutoScroll';
 import { useStickyHeader } from '../hooks/useStickyHeader';
-import { buildAlerts, formatTime, removeShiftAndSweep, sweepDutiesAfterResize, clearDaySchedule, withRangeStart, newShiftAt, hourAtPointer, editStampOf, describeEditStamp, formatEditTime, getEventsForDate, stretchShiftsToCoverEvents, mergeStaffShifts, buildSavedScheduleMap, deskBoundsFor, vrBoundsFor, dutyBoundsFor, oneOnOneLabel } from '../utils/scheduleUtils';
+import { buildAlerts, formatTime, removeShiftAndSweep, sweepDutiesAfterResize, clearDaySchedule, withRangeStart, newShiftAt, hourAtPointer, editStampOf, describeEditStamp, formatEditTime, getEventsForDate, stretchShiftsToCoverEvents, mergeStaffShifts, buildSavedScheduleMap, deskBoundsFor, vrBoundsFor, dutyBoundsFor, oneOnOneLabel, snapStep, STEP, MIN_BAR_LEN, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { HOURS_START, HOURS_END, EVENT_TYPES } from '../../data/mockData';
 // Availability comes from ScheduleContext (backed by the database), not from a
 // hardcoded file — see the note on `availability` in hooks/useSchedule.js.
@@ -24,10 +24,9 @@ const TOTAL_HOURS = HOURS_END - HOURS_START;
 const NAME_COL    = 140;
 const ROW_H       = 46;
 const ALL_DAYS    = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const TIME_STEPS  = Array.from({ length: (HOURS_END - HOURS_START) * 2 + 1 }, (_, i) => HOURS_START + i * 0.5);
+const TIME_STEPS = timeSteps(HOURS_START, HOURS_END);
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
-function snapHalf(h)      { return Math.round(h * 2) / 2; }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; }
 function toDateStr(date)  { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
@@ -95,7 +94,7 @@ function firstFreeSlot(bars, duration, from = HOURS_START, to = HOURS_END, avoid
   while (start + duration <= to) {
     if (!bars.some(b => start < b.end && start + duration > b.start) &&
         !avoid.some(b => start < b.end && start + duration > b.start)) return start;
-    start = snapHalf(start + 0.5);
+    start = snapStep(start + STEP);
   }
   return null;
 }
@@ -197,16 +196,16 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
         </div>
         <div className="flex flex-col gap-3">
           {target.type === 'shift' && (<>
-            <div><label style={fl}>Shift Start</label><TimeSelect value={form.shiftStart} onChange={v=>setForm(f=>{const r=withRangeStart({start:f.shiftStart,end:f.shiftEnd},v);return {...f,shiftStart:r.start,shiftEnd:r.end};})} max={HOURS_END-0.5}/></div>
-            <div><label style={fl}>Shift End</label><TimeSelect value={form.shiftEnd} onChange={v=>setForm(f=>({...f,shiftEnd:Math.max(v,f.shiftStart+0.5)}))} min={form.shiftStart+0.5}/></div>
+            <div><label style={fl}>Shift Start</label><TimeSelect value={form.shiftStart} onChange={v=>setForm(f=>{const r=withRangeStart({start:f.shiftStart,end:f.shiftEnd},v);return {...f,shiftStart:r.start,shiftEnd:r.end};})} max={HOURS_END-MIN_BAR_LEN}/></div>
+            <div><label style={fl}>Shift End</label><TimeSelect value={form.shiftEnd} onChange={v=>setForm(f=>({...f,shiftEnd:Math.max(v,f.shiftStart+MIN_BAR_LEN)}))} min={form.shiftStart+MIN_BAR_LEN}/></div>
           </>)}
           {target.type === 'desk' && (<>
-            <div><label style={fl}>Desk Start</label><TimeSelect value={form.deskStart} onChange={v=>setForm(f=>({...f,deskStart:Math.min(v,f.deskEnd-0.5)}))} max={form.deskEnd-0.5}/></div>
-            <div><label style={fl}>Desk End</label><TimeSelect value={form.deskEnd} onChange={v=>setForm(f=>({...f,deskEnd:Math.max(v,f.deskStart+0.5)}))} min={form.deskStart+0.5}/></div>
+            <div><label style={fl}>Desk Start</label><TimeSelect value={form.deskStart} onChange={v=>setForm(f=>({...f,deskStart:Math.min(v,f.deskEnd-MIN_BAR_LEN)}))} max={form.deskEnd-MIN_BAR_LEN}/></div>
+            <div><label style={fl}>Desk End</label><TimeSelect value={form.deskEnd} onChange={v=>setForm(f=>({...f,deskEnd:Math.max(v,f.deskStart+MIN_BAR_LEN)}))} min={form.deskStart+MIN_BAR_LEN}/></div>
           </>)}
           {target.type === 'vr' && (<>
-            <div><label style={fl}>VR Start</label><TimeSelect value={form.vrStart} onChange={v=>setForm(f=>({...f,vrStart:Math.min(v,f.vrEnd-0.5)}))} max={form.vrEnd-0.5}/></div>
-            <div><label style={fl}>VR End</label><TimeSelect value={form.vrEnd} onChange={v=>setForm(f=>({...f,vrEnd:Math.max(v,f.vrStart+0.5)}))} min={form.vrStart+0.5}/></div>
+            <div><label style={fl}>VR Start</label><TimeSelect value={form.vrStart} onChange={v=>setForm(f=>({...f,vrStart:Math.min(v,f.vrEnd-MIN_BAR_LEN)}))} max={form.vrEnd-MIN_BAR_LEN}/></div>
+            <div><label style={fl}>VR End</label><TimeSelect value={form.vrEnd} onChange={v=>setForm(f=>({...f,vrEnd:Math.max(v,f.vrStart+MIN_BAR_LEN)}))} min={form.vrStart+MIN_BAR_LEN}/></div>
           </>)}
           {target.type === 'oneOnOne' && (<>
             {/* Both free text: the type of 1-1, and who it's with. Either may be
@@ -219,16 +218,16 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
               {' — '}{oneOnOneLabel({kind:form.oooKind,withWhom:form.oooWith})} on hover.
             </div>
             <div className="flex gap-3">
-              <div className="flex-1"><label style={fl}>Start</label><TimeSelect value={form.oooStart} onChange={v=>setForm(f=>({...f,oooStart:Math.min(v,f.oooEnd-0.5)}))} max={form.oooEnd-0.5}/></div>
-              <div className="flex-1"><label style={fl}>End</label><TimeSelect value={form.oooEnd} onChange={v=>setForm(f=>({...f,oooEnd:Math.max(v,f.oooStart+0.5)}))} min={form.oooStart+0.5}/></div>
+              <div className="flex-1"><label style={fl}>Start</label><TimeSelect value={form.oooStart} onChange={v=>setForm(f=>({...f,oooStart:Math.min(v,f.oooEnd-MIN_BAR_LEN)}))} max={form.oooEnd-MIN_BAR_LEN}/></div>
+              <div className="flex-1"><label style={fl}>End</label><TimeSelect value={form.oooEnd} onChange={v=>setForm(f=>({...f,oooEnd:Math.max(v,f.oooStart+MIN_BAR_LEN)}))} min={form.oooStart+MIN_BAR_LEN}/></div>
             </div>
           </>)}
           {target.type === 'event' && (<>
             <div><label style={fl}>Event Name</label><input type="text" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} style={ti}/></div>
             <div><label style={fl}>Type</label><select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} style={ti}>{EVENT_TYPES.map(t=><option key={t} value={t}>{t[0].toUpperCase()+t.slice(1)}</option>)}</select></div>
             <div className="flex gap-3">
-              <div className="flex-1"><label style={fl}>Start</label><TimeSelect value={form.start} onChange={v=>setForm(f=>({...f,start:Math.min(v,f.end-0.5)}))} max={form.end-0.5}/></div>
-              <div className="flex-1"><label style={fl}>End</label><TimeSelect value={form.end} onChange={v=>setForm(f=>({...f,end:Math.max(v,f.start+0.5)}))} min={form.start+0.5}/></div>
+              <div className="flex-1"><label style={fl}>Start</label><TimeSelect value={form.start} onChange={v=>setForm(f=>({...f,start:Math.min(v,f.end-EVENT_MIN_LEN)}))} max={form.end-EVENT_MIN_LEN}/></div>
+              <div className="flex-1"><label style={fl}>End</label><TimeSelect value={form.end} onChange={v=>setForm(f=>({...f,end:Math.max(v,f.start+EVENT_MIN_LEN)}))} min={form.start+EVENT_MIN_LEN}/></div>
             </div>
             <div><label style={fl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e=>setForm(f=>({...f,staffNeeded:parseInt(e.target.value)||1}))} style={ti}/></div>
             <div><label style={fl}>Notes</label><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={2} style={{...ti,resize:'none'}}/></div>
@@ -762,13 +761,13 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
     const p    = orderedStaff[rowIdx];
     if (activeDragType === 'shift') {
       const dur = 2;
-      const start = snapHalf(clamp(raw - dur/2, HOURS_START, HOURS_END - dur));
+      const start = snapStep(clamp(raw - dur/2, HOURS_START, HOURS_END - dur));
       commitPreview({ staffIndex: rowIdx, start, end: start+dur, valid: !p.shifts.some(s => start < s.end && start+dur > s.start) });
     } else if (activeDragType === 'desk') {
       const dur  = 1;
       const host = p.shifts.find(sh => raw >= sh.start && raw <= sh.end);
       if (!host) { commitPreview({ staffIndex: rowIdx, start: null, end: null, valid: false }); return; }
-      const start = snapHalf(clamp(raw - dur/2, host.start, host.end - dur));
+      const start = snapStep(clamp(raw - dur/2, host.start, host.end - dur));
       const end   = start + dur;
       const pEvts = dayEvents.filter(ev => ev.assignedStaff.includes(p.id));
       commitPreview({ staffIndex: rowIdx, start, end, valid: !p.deskShifts.some(d => start < d.end && end > d.start) && !(p.oneOnOnes ?? []).some(o => start < o.end && end > o.start) && !pEvts.some(ev => start < ev.end && end > ev.start) });
@@ -776,7 +775,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       const dur  = 1;
       const host = p.shifts.find(sh => raw >= sh.start && raw <= sh.end);
       if (!host) { commitPreview({ staffIndex: rowIdx, start: null, end: null, valid: false }); return; }
-      const start = snapHalf(clamp(raw - dur/2, host.start, host.end - dur));
+      const start = snapStep(clamp(raw - dur/2, host.start, host.end - dur));
       const end   = start + dur;
       const pEvts = dayEvents.filter(ev => ev.assignedStaff.includes(p.id));
       // Desk counts as a conflict too — separate rooms.
@@ -788,7 +787,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       const dur  = 1;
       const host = p.shifts.find(sh => raw >= sh.start && raw <= sh.end);
       if (!host) { commitPreview({ staffIndex: rowIdx, start: null, end: null, valid: false }); return; }
-      const start = snapHalf(clamp(raw - dur/2, host.start, host.end - dur));
+      const start = snapStep(clamp(raw - dur/2, host.start, host.end - dur));
       const end   = start + dur;
       const pEvts = dayEvents.filter(ev => ev.assignedStaff.includes(p.id));
       commitPreview({ staffIndex: rowIdx, start, end, valid: !(p.oneOnOnes ?? []).some(o => start < o.end && end > o.start) && !p.deskShifts.some(d => start < d.end && end > d.start) && !vrOf(p).some(v => start < v.end && end > v.start) && !pEvts.some(ev => start < ev.end && end > ev.start) });
@@ -814,8 +813,8 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       const d = ((me.clientX-sx)/tw)*TOTAL_HOURS;
       setOrderedStaff(prev => {
         const next = [...prev]; const p = {...next[si], shifts:[...next[si].shifts]}; const s = {...p.shifts[shIdx]};
-        if (mode==='left') s.start = snapHalf(clamp(i0+d, HOURS_START, e0-0.5));
-        else               s.end   = snapHalf(clamp(e0+d, i0+0.5, HOURS_END));
+        if (mode==='left') s.start = snapStep(clamp(i0+d, HOURS_START, e0-MIN_BAR_LEN));
+        else               s.end   = snapStep(clamp(e0+d, i0+MIN_BAR_LEN, HOURS_END));
         if (!others.some(o => s.start < o.end && s.end > o.start)) p.shifts[shIdx] = s;
         next[si] = p; return next;
       });
@@ -847,8 +846,8 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       const d = ((me.clientX-sx)/tw)*TOTAL_HOURS;
       setOrderedStaff(prev => {
         const next=[...prev]; const p={...next[si],deskShifts:[...next[si].deskShifts]}; const dk={...p.deskShifts[di]};
-        if (mode==='left') dk.start = snapHalf(clamp(i0+d, lo, e0-0.5));
-        else               dk.end   = snapHalf(clamp(e0+d, i0+0.5, hi));
+        if (mode==='left') dk.start = snapStep(clamp(i0+d, lo, e0-MIN_BAR_LEN));
+        else               dk.end   = snapStep(clamp(e0+d, i0+MIN_BAR_LEN, hi));
         if (!others.some(o=>dk.start<o.end&&dk.end>o.start) && !pEvts.some(ev=>dk.start<ev.end&&dk.end>ev.start)) p.deskShifts[di]=dk;
         next[si]=p; return next;
       });
@@ -871,8 +870,8 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
     document.body.style.cursor = 'ew-resize'; document.body.style.userSelect = 'none';
     function onMove(me) {
       const d = ((me.clientX-sx)/tw)*TOTAL_HOURS;
-      if (mode==='left') updateEvent(evtId, { start: snapHalf(clamp(i0+d, HOURS_START, e0-0.5)) });
-      else               updateEvent(evtId, { end:   snapHalf(clamp(e0+d, i0+0.5, HOURS_END)) });
+      if (mode==='left') updateEvent(evtId, { start: snapStep(clamp(i0+d, HOURS_START, e0-EVENT_MIN_LEN)) });
+      else               updateEvent(evtId, { end:   snapStep(clamp(e0+d, i0+EVENT_MIN_LEN, HOURS_END)) });
     }
     function onUp() {
       setActiveBar(null); document.body.style.cursor = document.body.style.userSelect = '';
@@ -904,7 +903,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       const d=((me.clientX-sx)/tw)*TOTAL_HOURS;
       setOrderedStaff(prev=>{
         const next=[...prev]; const p={...next[si],vrShifts:[...next[si].vrShifts]}; const v={...p.vrShifts[vi]};
-        if(mode==='left') v.start=snapHalf(clamp(iS+d,lo,iE-0.5)); else v.end=snapHalf(clamp(iE+d,iS+0.5,hi));
+        if(mode==='left') v.start=snapStep(clamp(iS+d,lo,iE-MIN_BAR_LEN)); else v.end=snapStep(clamp(iE+d,iS+MIN_BAR_LEN,hi));
         if(!others.some(o=>v.start<o.end&&v.end>o.start)&&!desks.some(dk=>v.start<dk.end&&v.end>dk.start)&&!pEvts.some(ev=>v.start<ev.end&&v.end>ev.start)) p.vrShifts[vi]=v;
         next[si]=p; return next;
       });
@@ -938,7 +937,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       const d=((me.clientX-sx)/tw)*TOTAL_HOURS;
       setOrderedStaff(prev=>{
         const next=[...prev]; const p={...next[si],oneOnOnes:[...next[si].oneOnOnes]}; const o={...p.oneOnOnes[oi]};
-        if(mode==='left') o.start=snapHalf(clamp(iS+d,lo,iE-0.5)); else o.end=snapHalf(clamp(iE+d,iS+0.5,hi));
+        if(mode==='left') o.start=snapStep(clamp(iS+d,lo,iE-MIN_BAR_LEN)); else o.end=snapStep(clamp(iE+d,iS+MIN_BAR_LEN,hi));
         if(!others.some(oo=>o.start<oo.end&&o.end>oo.start)&&!duties.some(dk=>o.start<dk.end&&o.end>dk.start)&&!pEvts.some(ev=>o.start<ev.end&&o.end>ev.start)) p.oneOnOnes[oi]=o;
         next[si]=p; return next;
       });
@@ -1072,7 +1071,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
     const { type, staffIndex:si, shiftIndex:shIdx, deskIndex:di, vrIndex:vi, oneOnOneIndex:oi, eventId, duration } = draggingBarInfo;
     const same = si === rowIdx;
     if (type === 'shift') {
-      const ns = snapHalf(clamp(raw-duration/2, HOURS_START, HOURS_END-duration)); const ne = ns+duration;
+      const ns = snapStep(clamp(raw-duration/2, HOURS_START, HOURS_END-duration)); const ne = ns+duration;
       if (same) {
         setPreviewNow(null);
         setOrderedStaff(prev => {
@@ -1090,7 +1089,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
         setOrderedStaff(prev => {
           const next=[...prev]; const p={...next[si],deskShifts:[...next[si].deskShifts]};
           const host=p.shifts.find(sh=>raw>=sh.start&&raw<=sh.end); if (!host) return prev;
-          const ns=snapHalf(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
+          const ns=snapStep(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
           const others=p.deskShifts.filter((_,j)=>j!==di);
           const pEvts=dayEvents.filter(ev=>ev.assignedStaff.includes(p.id));
           if (!others.some(o=>ns<o.end&&ne>o.start)&&!(p.oneOnOnes??[]).some(o=>ns<o.end&&ne>o.start)&&!pEvts.some(ev=>ns<ev.end&&ne>ev.start)) p.deskShifts[di]={...p.deskShifts[di],start:ns,end:ne};
@@ -1099,7 +1098,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       } else {
         const tgt=orderedStaff[rowIdx]; const host=tgt.shifts.find(sh=>raw>=sh.start&&raw<=sh.end);
         if (!host) { commitPreview({staffIndex:rowIdx,start:null,end:null,valid:false}); return; }
-        const ns=snapHalf(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
+        const ns=snapStep(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
         const tEvts=dayEvents.filter(ev=>ev.assignedStaff.includes(tgt.id));
         commitPreview({staffIndex:rowIdx,start:ns,end:ne,valid:!tgt.deskShifts.some(d=>ns<d.end&&ne>d.start)&&!(tgt.oneOnOnes??[]).some(o=>ns<o.end&&ne>o.start)&&!tEvts.some(ev=>ns<ev.end&&ne>ev.start)});
       }
@@ -1109,7 +1108,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
         setOrderedStaff(prev => {
           const next=[...prev]; const p={...next[si],vrShifts:[...next[si].vrShifts]};
           const host=p.shifts.find(sh=>raw>=sh.start&&raw<=sh.end); if (!host) return prev;
-          const ns=snapHalf(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
+          const ns=snapStep(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
           const others=p.vrShifts.filter((_,j)=>j!==vi);
           const pEvts=dayEvents.filter(ev=>ev.assignedStaff.includes(p.id));
           if (!others.some(o=>ns<o.end&&ne>o.start)&&!(p.deskShifts??[]).some(d=>ns<d.end&&ne>d.start)&&!(p.oneOnOnes??[]).some(o=>ns<o.end&&ne>o.start)&&!pEvts.some(ev=>ns<ev.end&&ne>ev.start)) p.vrShifts[vi]={...p.vrShifts[vi],start:ns,end:ne};
@@ -1118,7 +1117,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       } else {
         const tgt=orderedStaff[rowIdx]; const host=tgt.shifts.find(sh=>raw>=sh.start&&raw<=sh.end);
         if (!host) { commitPreview({staffIndex:rowIdx,start:null,end:null,valid:false}); return; }
-        const ns=snapHalf(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
+        const ns=snapStep(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
         const tEvts=dayEvents.filter(ev=>ev.assignedStaff.includes(tgt.id));
         commitPreview({staffIndex:rowIdx,start:ns,end:ne,valid:!tgt.vrShifts.some(v=>ns<v.end&&ne>v.start)&&!(tgt.deskShifts??[]).some(d=>ns<d.end&&ne>d.start)&&!(tgt.oneOnOnes??[]).some(o=>ns<o.end&&ne>o.start)&&!tEvts.some(ev=>ns<ev.end&&ne>ev.start)});
       }
@@ -1128,7 +1127,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
         setOrderedStaff(prev => {
           const next=[...prev]; const p={...next[si],oneOnOnes:[...next[si].oneOnOnes]};
           const host=p.shifts.find(sh=>raw>=sh.start&&raw<=sh.end); if (!host) return prev;
-          const ns=snapHalf(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
+          const ns=snapStep(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
           const others=p.oneOnOnes.filter((_,j)=>j!==oi);
           const pEvts=dayEvents.filter(ev=>ev.assignedStaff.includes(p.id));
           if (!others.some(o=>ns<o.end&&ne>o.start)&&!(p.deskShifts??[]).some(d=>ns<d.end&&ne>d.start)&&!vrOf(p).some(v=>ns<v.end&&ne>v.start)&&!pEvts.some(ev=>ns<ev.end&&ne>ev.start)) p.oneOnOnes[oi]={...p.oneOnOnes[oi],start:ns,end:ne};
@@ -1137,7 +1136,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       } else {
         const tgt=orderedStaff[rowIdx]; const host=tgt.shifts.find(sh=>raw>=sh.start&&raw<=sh.end);
         if (!host) { commitPreview({staffIndex:rowIdx,start:null,end:null,valid:false}); return; }
-        const ns=snapHalf(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
+        const ns=snapStep(clamp(raw-duration/2,host.start,host.end-duration)); const ne=ns+duration;
         const tEvts=dayEvents.filter(ev=>ev.assignedStaff.includes(tgt.id));
         commitPreview({staffIndex:rowIdx,start:ns,end:ne,valid:!(tgt.oneOnOnes??[]).some(o=>ns<o.end&&ne>o.start)&&!(tgt.deskShifts??[]).some(d=>ns<d.end&&ne>d.start)&&!vrOf(tgt).some(v=>ns<v.end&&ne>v.start)&&!tEvts.some(ev=>ns<ev.end&&ne>ev.start)});
       }

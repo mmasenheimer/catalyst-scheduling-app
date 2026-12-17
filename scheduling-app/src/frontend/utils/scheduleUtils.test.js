@@ -26,6 +26,8 @@ import {
   formatEditTime,
   withRangeStart,
   newShiftAt,
+  snapStep,
+  timeSteps,
   subtractRange,
 } from './scheduleUtils';
 
@@ -576,12 +578,16 @@ describe('newShiftAt', () => {
     expect(newShiftAt(13)).toEqual({ start: 13, end: 17 });
   });
 
-  it('cuts the shift short at closing', () => {
-    expect(newShiftAt(HOURS_END - 1.2)).toEqual({ start: HOURS_END - 1.5, end: HOURS_END });
+  it('rounds down to the 15 minutes', () => {
+    expect(newShiftAt(10.4)).toEqual({ start: 10.25, end: 14.25 });
   });
 
-  it('keeps a click past the last slot inside opening hours', () => {
-    expect(newShiftAt(HOURS_END)).toEqual({ start: HOURS_END - 0.5, end: HOURS_END });
+  it('cuts the shift short at closing', () => {
+    expect(newShiftAt(HOURS_END - 1.2)).toEqual({ start: HOURS_END - 1.25, end: HOURS_END });
+  });
+
+  it('keeps at least an hour before closing', () => {
+    expect(newShiftAt(HOURS_END)).toEqual({ start: HOURS_END - 1, end: HOURS_END });
   });
 
   it('defaults to 9–5 without a click position', () => {
@@ -617,5 +623,46 @@ describe('subtractRange', () => {
       { id: 'a', start: 8, end: 11 },
       { id: 'b', start: 13, end: 14 },
     ]);
+  });
+});
+
+describe('15-minute grid', () => {
+  it('snaps to the nearest 15 minutes', () => {
+    expect(snapStep(9.1)).toBe(9);
+    expect(snapStep(9.13)).toBe(9.25);
+    expect(snapStep(9.4)).toBe(9.5);
+    expect(snapStep(9.87)).toBe(9.75);
+  });
+
+  it('lists every 15 minutes for the pickers', () => {
+    expect(timeSteps(9, 10)).toEqual([9, 9.25, 9.5, 9.75, 10]);
+  });
+
+  it('catches a 15-minute staffing gap and reports it as one line', () => {
+    // Weekday targets need people at 9am; a shift ending at 9:15 and the next
+    // starting at 9:30 leaves 9:15–9:30 short, which half-hour checks missed.
+    const staff = [
+      { id: 1, name: 'A', shifts: [{ start: 8, end: 9.25 }] },
+      { id: 2, name: 'B', shifts: [{ start: 9.5, end: 17 }] },
+    ];
+    const lines = buildAlerts(staff, [], 1).filter(a => a.type === 'understaffed').map(a => a.text);
+    expect(lines.some(t => t.includes('9:15 AM–9:30 AM'))).toBe(true);
+  });
+
+  it('merges consecutive understaffed slots into a single alert', () => {
+    const staff = [{ id: 1, name: 'A', shifts: [{ start: 12, end: 13 }] }];
+    const lines = buildAlerts(staff, [], 1).filter(a => a.type === 'understaffed').map(a => a.text);
+    // One line per stretch, never one per quarter hour.
+    const quarterLines = lines.filter(t => /(\d+):(\d\d) (AM|PM)–\1:(\d\d) \3/.test(t) && t.includes(':15'));
+    expect(quarterLines.length).toBe(0);
+    expect(new Set(lines).size).toBe(lines.length);
+  });
+
+  it('catches a 15-minute desk gap', () => {
+    const staff = [
+      { id: 1, name: 'A', shifts: [{ start: 8, end: 18 }], deskShifts: [{ start: 9, end: 12.25 }, { start: 12.5, end: 18 }] },
+    ];
+    const lines = buildAlerts(staff, [], 1).map(a => a.text);
+    expect(lines.some(t => /desk/i.test(t) && t.includes('12:15 PM–12:30 PM'))).toBe(true);
   });
 });

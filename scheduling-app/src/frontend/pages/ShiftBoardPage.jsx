@@ -5,7 +5,7 @@ import { useScheduleContext } from '../context/ScheduleContext';
 import { ShiftCalendar } from '../components/ShiftCalendar';
 import { RippleButton } from '../components/RippleButton';
 import { schedulesApi } from '../utils/api';
-import { buildSavedScheduleMap, personForDate, formatTime, toDateStr } from '../utils/scheduleUtils';
+import { buildSavedScheduleMap, personForDate, formatTime, toDateStr, timeSteps, MIN_BAR_LEN } from '../utils/scheduleUtils';
 
 // The shift board. Anyone can put up all or part of one of their shifts; every
 // employee sees what's up and can pick one up, which sends it to the manager
@@ -94,10 +94,18 @@ function PostShiftModal({ me, myName, staff, onPost, onClose }) {
     setError('');
   }
 
-  // Half-hour steps within the chosen shift.
-  const steps = shift
-    ? Array.from({ length: Math.round((shift.end - shift.start) * 2) + 1 }, (_, i) => shift.start + i * 0.5)
-    : [];
+  // 15-minute steps within the chosen shift. What's posted becomes a shift for
+  // whoever picks it up, and what's left stays a shift for the poster, so each
+  // must be at least an hour: a start or end that would leave a sliver under an
+  // hour on either side isn't offered.
+  const steps = shift ? timeSteps(shift.start, shift.end) : [];
+  // A shift already under an hour (from before the hour minimum) can only be
+  // posted whole.
+  const short = shift && shift.end - shift.start < MIN_BAR_LEN;
+  const startOptions = !shift ? [] : short ? [shift.start]
+    : steps.filter(t => t <= shift.end - MIN_BAR_LEN && (t === shift.start || t - shift.start >= MIN_BAR_LEN));
+  const endOptions = !shift || !range ? [] : short ? [shift.end]
+    : steps.filter(t => t >= range.start + MIN_BAR_LEN && (t === shift.end || shift.end - t >= MIN_BAR_LEN));
 
   async function submit() {
     if (!date || !shift || !range) { setError('Pick a day and the hours you want to give up.'); return; }
@@ -182,13 +190,19 @@ function PostShiftModal({ me, myName, staff, onPost, onClose }) {
               <label style={label}>Hours to give up — all of {hoursText(shift)}, or just part of it</label>
               <div className="flex items-center gap-2">
                 <select value={range.start} style={select}
-                  onChange={e => { const v = Number(e.target.value); setRange(r => ({ start: v, end: Math.max(r.end, v + 0.5) })); }}>
-                  {steps.slice(0, -1).map(t => <option key={t} value={t}>{formatTime(t)}</option>)}
+                  onChange={e => {
+                    const v = Number(e.target.value);
+                    // Keep the end valid for the new start: the nearest allowed
+                    // end at or after the current one.
+                    const ends = steps.filter(t => t >= v + MIN_BAR_LEN && (t === shift.end || shift.end - t >= MIN_BAR_LEN));
+                    setRange(r => ({ start: v, end: ends.find(t => t >= r.end) ?? ends[ends.length - 1] }));
+                  }}>
+                  {startOptions.map(t => <option key={t} value={t}>{formatTime(t)}</option>)}
                 </select>
                 <span style={{ color: 'var(--color-text-dim)', fontSize: 13 }}>to</span>
                 <select value={range.end} style={select}
                   onChange={e => setRange(r => ({ ...r, end: Number(e.target.value) }))}>
-                  {steps.filter(t => t > range.start).map(t => <option key={t} value={t}>{formatTime(t)}</option>)}
+                  {endOptions.map(t => <option key={t} value={t}>{formatTime(t)}</option>)}
                 </select>
               </div>
               <p className="text-xs mt-2" style={{ color: 'var(--color-text-dim)' }}>

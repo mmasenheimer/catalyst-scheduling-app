@@ -97,9 +97,14 @@ router.post("/", async (req, res) => {
       }
       const start = Number(requesterShift?.start);
       const end = Number(requesterShift?.end);
-      const onGrid = n => Number.isFinite(n) && Number.isInteger(n * 2);
+      // 15-minute steps, and at least an hour: what's posted becomes someone
+      // else's shift, and shifts are an hour minimum.
+      const onGrid = n => Number.isFinite(n) && Number.isInteger(n * 4);
       if (!onGrid(start) || !onGrid(end) || start >= end) {
-        return res.status(400).json({ error: "Pick a start and end on the half hour, start before end" });
+        return res.status(400).json({ error: "Pick a start and end on a 15-minute mark, start before end" });
+      }
+      if (end - start < 1) {
+        return res.status(400).json({ error: "A posted shift has to be at least an hour" });
       }
       const range = { start, end };
       const noteError = validateNote(note);

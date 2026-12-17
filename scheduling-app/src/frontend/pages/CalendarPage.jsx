@@ -3,12 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { useAuth } from '../context/AuthContext';
 import { EVENT_TYPES } from '../../data/mockData';
-import {
-  getEventsForDate,
-  toDateStr,
-  buildSavedScheduleMap,
-  personForDate,
-} from '../utils/scheduleUtils';
+import { getEventsForDate, toDateStr, buildSavedScheduleMap, personForDate, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { schedulesApi } from '../utils/api';
 import { ArrowLeftIcon } from '../components/ArrowLeftIcon';
 import { ArrowRightIcon } from '../components/ArrowRightIcon';
@@ -29,7 +24,7 @@ const MONTHS = [
 ];
 const DAY_HEADERS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const H_START = 7, H_END = 20;
-const TIME_STEPS = Array.from({ length: (H_END - H_START) * 2 + 1 }, (_, i) => H_START + i * 0.5);
+const TIME_STEPS = timeSteps(H_START, H_END);
 
 function getCalendarCells(year, month) {
   const firstDow = new Date(year, month, 1).getDay();
@@ -98,8 +93,8 @@ function EditEventModal({ evt, onSave, onClose }) {
             </select>
           </div>
           <div className="flex gap-3">
-            <div className="flex-1"><label style={lbl}>Start</label><CalTimeSelect value={form.start} onChange={v => setForm(f => ({ ...f, start: Math.min(v, f.end - 0.5) }))} max={form.end - 0.5}/></div>
-            <div className="flex-1"><label style={lbl}>End</label><CalTimeSelect value={form.end} onChange={v => setForm(f => ({ ...f, end: Math.max(v, f.start + 0.5) }))} min={form.start + 0.5}/></div>
+            <div className="flex-1"><label style={lbl}>Start</label><CalTimeSelect value={form.start} onChange={v => setForm(f => ({ ...f, start: Math.min(v, f.end - EVENT_MIN_LEN) }))} max={form.end - EVENT_MIN_LEN}/></div>
+            <div className="flex-1"><label style={lbl}>End</label><CalTimeSelect value={form.end} onChange={v => setForm(f => ({ ...f, end: Math.max(v, f.start + EVENT_MIN_LEN) }))} min={form.start + EVENT_MIN_LEN}/></div>
           </div>
           <div><label style={lbl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e => setForm(f => ({ ...f, staffNeeded: parseInt(e.target.value) || 1 }))} style={inp}/></div>
           <div><label style={lbl}>Notes</label><textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} style={{ ...inp, resize: 'none' }}/></div>

@@ -2,13 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFillToWindowBottom } from '../hooks/useFillToWindowBottom';
 import { useScheduleContext } from '../context/ScheduleContext';
-import {
-  formatTime,
-  staffForDateFromSaved,
-  stretchShiftsToCoverEvents,
-  mergeStaffShifts,
-  shiftsOf,
-} from '../utils/scheduleUtils';
+import { formatTime, staffForDateFromSaved, stretchShiftsToCoverEvents, mergeStaffShifts, shiftsOf, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { schedulesApi } from '../utils/api';
 import { HOURS_START, HOURS_END, EVENT_TYPES } from '../../data/mockData';
 import { DateInput } from '../components/DateInput';
@@ -21,13 +15,9 @@ function formatDateLabel(dateStr) {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-const ALL_TIMES = (() => {
-  const opts = [];
-  for (let h = HOURS_START; h <= HOURS_END; h += 0.5) opts.push(h);
-  return opts;
-})();
-const START_TIMES = ALL_TIMES.filter(t => t < HOURS_END);
-const endTimesAfter = start => ALL_TIMES.filter(t => t > start);
+const ALL_TIMES = timeSteps(HOURS_START, HOURS_END);
+const START_TIMES = ALL_TIMES.filter(t => t <= HOURS_END - EVENT_MIN_LEN);
+const endTimesAfter = start => ALL_TIMES.filter(t => t >= start + EVENT_MIN_LEN);
 
 const inputStyle = {
   background: 'var(--color-bg)',
@@ -65,7 +55,7 @@ export default function AddEventPage() {
     setForm(prev => {
       const next = { ...prev, [field]: value };
       if (field === 'start' && next.end <= value) {
-        next.end = Math.min(value + 0.5, HOURS_END);
+        next.end = Math.min(value + EVENT_MIN_LEN, HOURS_END);
       }
       return next;
     });
