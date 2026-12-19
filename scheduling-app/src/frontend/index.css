@@ -125,6 +125,17 @@ body {
   :root { --sticky-top: 57px; }
 }
 
+/* AppLayout's root: at least one screen tall. 100vh alone is wrong on phones —
+   mobile browsers size it as if the address bar were hidden, so a short page
+   (an empty Shift Board) came out taller than the visible screen and scrolled
+   onto nothing. 100dvh is the screen as actually shown. The 100vh line is a
+   fallback for browsers that predate dvh; the minifier drops it when every
+   browser the build targets supports dvh. */
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 /* ── Button corners ───────────────────────────────────────────────────────── */
 /*
    Every button in the app uses the same 4px corner as the Log out button

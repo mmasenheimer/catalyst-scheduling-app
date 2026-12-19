@@ -334,7 +334,7 @@ function AppLayoutInner() {
     // backdrop below, which paints at z-index -1. `body` still carries
     // --color-bg (index.css), so the flat colour remains the fallback whenever
     // the backdrop doesn't render — no WebGL, or its chunk still loading.
-    <div className="flex min-h-screen" style={{ color: "var(--color-text)" }}>
+    <div className="app-shell flex" style={{ color: "var(--color-text)" }}>
 
       {/* Dithered wave behind everything. Only the gaps between the opaque
           surface cards show it; nothing above becomes transparent. */}

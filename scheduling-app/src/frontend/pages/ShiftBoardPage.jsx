@@ -312,7 +312,9 @@ export default function ShiftBoardPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface" style={card}>
+      {/* Centred and stacked on a phone (title, then the Post button under it);
+          side by side on desktop. */}
+      <div className="flex flex-col items-center lg:flex-row lg:flex-wrap lg:justify-between gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface" style={card}>
         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>Shift Board</h2>
         {me != null && (
           <RippleButton onClick={() => setPosting(true)} className="px-4 py-2 rounded-lg text-sm font-semibold">

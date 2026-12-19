@@ -234,20 +234,27 @@ export default function ManageStaffPage() {
           staff.map((person, i) => {
             const isEditing = editingId === person.id;
             return (
+              // On a phone each person stacks, all centred: initial bubble and
+              // name on one line, then the weekly limit with its Edit link, then
+              // the three buttons, then when availability was submitted. The two
+              // wrapper divs drop out of the layout there (`contents`), so their
+              // children wrap as one centred row-set and the availability line
+              // is moved below the buttons with order-last. Desktop keeps the
+              // side-by-side row.
               <div
                 key={person.id}
-                className="flex items-center justify-between gap-3 px-4 py-3"
+                className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 lg:flex-nowrap lg:justify-between lg:gap-3 px-4 py-3"
                 style={{ borderBottom: i < staff.length - 1 ? '1px solid var(--color-border)' : 'none' }}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="contents lg:flex items-center gap-3 min-w-0">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
                     style={{ background: 'var(--color-muted)', color: 'var(--color-text-dim)' }}>
                     {person.name.split(' ').map(n => n[0]).join('')}
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium truncate" style={{ color: 'var(--color-text)' }}>{person.name}</div>
+                  <div className="contents lg:block min-w-0">
+                    <div className="text-sm font-medium truncate min-w-0" style={{ color: 'var(--color-text)' }}>{person.name}</div>
                     {isEditing ? (
-                      <div className="flex items-center gap-1.5 mt-1">
+                      <div className="w-full flex flex-wrap justify-center items-center gap-1.5 lg:w-auto lg:flex-nowrap lg:justify-start lg:mt-1">
                         <input
                           autoFocus
                           className="no-spinner"
@@ -263,7 +270,7 @@ export default function ManageStaffPage() {
                         {editError && <span className="text-xs" style={{ color: 'var(--color-red)' }}>{editError}</span>}
                       </div>
                     ) : (
-                      <div className="text-xs mt-0.5 flex items-center gap-1.5" style={{ color: 'var(--color-text-dim)' }}>
+                      <div className="w-full text-xs flex items-center justify-center gap-1.5 lg:w-auto lg:justify-start lg:mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                         <span>up to {person.maxHoursPerWeek ?? '—'}h/week</span>
                         <button
                           onClick={() => startEdit(person)}
@@ -281,7 +288,7 @@ export default function ManageStaffPage() {
                       const submitted = submittedByStaffId.get(person.id);
                       const label = submitted ? formatSubmittedAt(submitted) : null;
                       return (
-                        <div className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                        <div className="w-full order-last text-center text-xs lg:w-auto lg:order-none lg:text-left lg:mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                           {label
                             ? <>Availability submitted {label}</>
                             : <span style={{ opacity: 0.7 }}>No availability submitted</span>}
@@ -290,7 +297,7 @@ export default function ManageStaffPage() {
                     })()}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="w-full flex items-center justify-center gap-2 shrink-0 lg:w-auto lg:justify-start">
                   <button
                     onClick={() => openRename(person)}
                     title="Change how this employee's name appears"

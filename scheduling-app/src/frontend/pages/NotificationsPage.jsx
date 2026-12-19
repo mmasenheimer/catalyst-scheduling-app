@@ -232,9 +232,11 @@ export default function NotificationsPage() {
 
   return (
     <div>
-      {/* Header */}
+      {/* Header. Centred and stacked on a phone — title, the line under it, then
+          Dismiss all — like the other pages' phone headers; side by side on
+          desktop. */}
       <div
-        className="flex justify-between items-center p-5 rounded-md border glass-surface"
+        className="flex flex-col items-center gap-3 text-center lg:flex-row lg:justify-between lg:gap-0 lg:text-left p-5 rounded-md border glass-surface"
         style={{ borderColor: 'var(--color-border)' }}
       >
         <div>
