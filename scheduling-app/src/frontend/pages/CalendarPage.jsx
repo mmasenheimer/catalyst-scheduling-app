@@ -405,21 +405,24 @@ export default function CalendarPage() {
 
   return (
     <div>
-      {/* Page header */}
+      {/* Page header. On a phone it stacks: the title centred on its own line,
+          the month arrows centred directly under it, and the Today button (when
+          shown) tucked into the title line's right corner so neither line is
+          pushed off centre. The description and stats are desktop only. */}
       <div
-        className="flex items-center gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface"
+        className="relative flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface"
         style={{ borderColor: 'var(--color-border)' }}
       >
         {/* Left: title */}
-        <div className="flex-1 min-w-0">
+        <div className="text-center lg:text-left lg:flex-1 lg:min-w-0">
           <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>Events by Month</h2>
-          <p className="text-sm mt-1 hidden sm:block" style={{ color: 'var(--color-text-dim)' }}>
+          <p className="text-sm mt-1 hidden lg:block" style={{ color: 'var(--color-text-dim)' }}>
             {user?.role === 'manager' ? 'Click any day to see events and open the daily schedule' : 'Click any day to view your schedule for that week'}
           </p>
         </div>
 
         {/* Center: month navigation */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center justify-center gap-2 sm:gap-3 shrink-0">
           <button
             onClick={prevMonth}
             className="px-3 py-1.5 rounded-md text-sm border cursor-pointer hover:opacity-80 transition-opacity flex items-center justify-center"
@@ -440,7 +443,7 @@ export default function CalendarPage() {
         </div>
 
         {/* Right: stats + today */}
-        <div className="flex-1 flex items-center justify-end gap-3 sm:gap-6 sm:pr-8">
+        <div className="absolute top-4 right-4 sm:top-5 sm:right-5 lg:static lg:flex-1 flex items-center justify-end gap-3 sm:gap-6 lg:pr-8">
           {[
             // A manager now sees only the event count; Shifts/Hours stay for
             // employees, for whom they're about their own month.
@@ -450,7 +453,7 @@ export default function CalendarPage() {
             ),
             { label: 'Events', value: totalEventsThisMonth },
           ].map(({ label, value }) => (
-            <div key={label} className="text-center hidden sm:block">
+            <div key={label} className="text-center hidden lg:block">
               <div className="text-xl font-bold" style={{ color: 'var(--color-accent-bright)' }}>{value}</div>
               <div className="text-xs uppercase tracking-wide" style={{ color: 'var(--color-text-dim)' }}>{label}</div>
             </div>
@@ -458,7 +461,7 @@ export default function CalendarPage() {
           {!isViewingCurrentMonth && (
             <button
               onClick={goToToday}
-              className="px-3 py-1.5 rounded-lg text-sm font-medium border cursor-pointer hover:opacity-80 transition-opacity"
+              className="px-2.5 py-1 text-xs lg:px-3 lg:py-1.5 lg:text-sm rounded-lg font-medium border cursor-pointer hover:opacity-80 transition-opacity"
               style={{ background: 'transparent', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}
             >
               Today

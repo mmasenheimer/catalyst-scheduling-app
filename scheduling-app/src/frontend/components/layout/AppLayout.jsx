@@ -21,8 +21,8 @@ const managerNav = [
   { to: "/add-event",      label: "Add Event" },
   { to: "/manage-staff",       label: "Manage Staff" },
   { to: "/shift-board",        label: "Shift Board" },
-  { to: "/inventory",          label: "Inventory" },
   { to: "/notifications",      label: "Notifications" },
+  { to: "/inventory",          label: "Inventory" },
 ];
 
 const employeeNav = [
@@ -32,8 +32,8 @@ const employeeNav = [
   { to: "/shift-board",       label: "Shift Board" },
   { to: "/request-time-off",  label: "Drop Shift" },
   { to: "/availability",      label: "Availability" },
-  { to: "/inventory",         label: "Inventory" },
   { to: "/notifications",     label: "Notifications" },
+  { to: "/inventory",         label: "Inventory" },
 ];
 
 function IconMenu() {
@@ -537,8 +537,10 @@ function AppLayoutInner() {
           </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
+        {/* Page content. On a phone the panes run nearly edge to edge (6px
+            sides) so the backdrop shows less, with a small 8px gap under the
+            top bar. Desktop keeps its roomier 24px. */}
+        <main className="flex-1 overflow-auto px-1.5 pt-2 pb-3 lg:p-6">
           <Outlet />
         </main>
       </div>
