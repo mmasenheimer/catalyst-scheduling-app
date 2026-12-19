@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { HOURS_START, HOURS_END } from '../../data/mockData';
@@ -194,14 +195,11 @@ function MyScheduleGrid({ me, weekDays, events, personFor }) {
                 <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                   {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                 </span>
+                {/* Nothing under the date on a day off — the row itself already
+                    says "Not scheduled". */}
                 {scheduled && (
                   <span className="text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                     {shifts.map(s => `${formatTime(s.start)} – ${formatTime(s.end)}`).join(', ')}
-                  </span>
-                )}
-                {!scheduled && (
-                  <span className="text-xs mt-0.5" style={{ color: 'var(--color-muted)', fontStyle: 'italic' }}>
-                    Off
                   </span>
                 )}
               </div>
@@ -341,12 +339,23 @@ function MyEventsPanel({ me, weekDays, events }) {
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 
+// Events by Month opens this page on the week of the day that was clicked,
+// passed as router state ({ weekOf: 'YYYY-MM-DD' }). Parsed as a local date:
+// new Date('YYYY-MM-DD') reads it as UTC midnight, which is the previous day
+// anywhere west of Greenwich.
+function weekOfFromState(state) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(state?.weekOf ?? '');
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
 export default function MySchedulePage() {
   const { user } = useAuth();
   const { staff, events } = useScheduleContext();
   const me = staff.find(s => s.id === user?.staffId);
+  const location = useLocation();
 
-  const [weekStart, setWeekStart] = useState(() => getWeekStart(new Date()));
+  // The current week, unless the calendar sent us to a particular one.
+  const [weekStart, setWeekStart] = useState(() => getWeekStart(weekOfFromState(location.state) ?? new Date()));
   const weekDays = useMemo(() => getWeekDays(weekStart), [weekStart]);
 
   // Saved schedules for the displayed week, so this page shows what the manager

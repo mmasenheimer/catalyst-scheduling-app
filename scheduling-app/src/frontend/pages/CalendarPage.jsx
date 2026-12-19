@@ -189,7 +189,8 @@ function EventsPopover({ date, events, x, cellTop, cellBottom, onClose, onEditEv
       <div style={{ padding: '6px 8px 8px', borderTop: '1px solid var(--color-border)' }}>
         <RippleButton onClick={onNavigate} rippleSize="18em"
           style={{ width: '100%', padding: '6px 10px', borderRadius: 7, fontSize: 12, fontWeight: 600 }}>
-          Open Daily Schedule →
+          {/* Employees land on the whole week in My Schedule, not a single day. */}
+          {canEdit ? 'Open Daily Schedule →' : 'Open Week Schedule →'}
         </RippleButton>
       </div>
     </div>
@@ -369,11 +370,19 @@ export default function CalendarPage() {
     setPopover({ date, events: evts, x: rect.left, cellTop: rect.top, cellBottom: rect.bottom });
   }
 
+  // A manager opens that day in the Daily Schedule, which follows the shared
+  // current date. An employee opens My Schedule on that day's week — passed in
+  // router state, because My Schedule keeps its own week and never read the
+  // shared date, so it always landed on the current week.
   function navigateToDay(date) {
     setPopover(null);
     setEditingEvt(null);
-    goToDate(date);
-    navigate(user?.role === 'manager' ? '/' : '/my-schedule');
+    if (user?.role === 'manager') {
+      goToDate(date);
+      navigate('/');
+    } else {
+      navigate('/my-schedule', { state: { weekOf: toDateStr(date) } });
+    }
   }
 
   const isViewingCurrentMonth =

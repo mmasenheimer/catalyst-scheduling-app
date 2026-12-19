@@ -232,23 +232,23 @@ export default function NotificationsPage() {
 
   return (
     <div>
-      {/* Header. Centred and stacked on a phone — title, the line under it, then
-          Dismiss all — like the other pages' phone headers; side by side on
-          desktop. */}
+      {/* Header. On a phone it's one centred line — the title with a small
+          Dismiss all beside it — and the description is left out; desktop keeps
+          the description and the full-size button at the far end. */}
       <div
-        className="flex flex-col items-center gap-3 text-center lg:flex-row lg:justify-between lg:gap-0 lg:text-left p-5 rounded-md border glass-surface"
+        className="flex items-center justify-center gap-3 lg:justify-between lg:gap-0 p-5 rounded-md border glass-surface"
         style={{ borderColor: 'var(--color-border)' }}
       >
         <div>
           <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
             Notifications
           </h2>
-          <p className="text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
+          <p className="text-sm mt-1 hidden lg:block" style={{ color: 'var(--color-text-dim)' }}>
             Shift changes, coverage requests, new events, and alerts
           </p>
         </div>
         {notifications.length > 0 && (
-          <RippleButton onClick={dismissAll} className="text-sm px-4 py-2 rounded-lg shrink-0">
+          <RippleButton onClick={dismissAll} className="text-xs px-2.5 py-1 lg:text-sm lg:px-4 lg:py-2 rounded-lg shrink-0">
             Dismiss all
           </RippleButton>
         )}
