@@ -4,8 +4,9 @@ import PixelSnow from "./PixelSnow";
 // The falling pixel snow that fills the page background behind everything.
 //
 // It only shows in the gaps between the panes: each pane, the sidebar and the top
-// bar paint their own (near-)opaque surface over it. On a browser without WebGL2
-// PixelSnow draws nothing and the plain --color-bg from index.css shows.
+// bar paint their own (near-)opaque surface over it. The snow falls on pure black
+// (.app-backdrop in index.css); on a browser without WebGL2 PixelSnow draws
+// nothing and just the black shows.
 //
 // Layering: .app-backdrop (index.css) is position fixed with z-index -1. AppLayout's
 // root is not a stacking context and paints no background of its own, so this

@@ -331,9 +331,7 @@ function AppLayoutInner() {
 
   return (
     // No background of its own: an opaque one here would cover the snow
-    // backdrop below, which paints at z-index -1. `body` still carries
-    // --color-bg (index.css), so the flat colour shows wherever the snow
-    // doesn't — and everywhere, on a browser without WebGL2.
+    // backdrop below, which paints at z-index -1 on its own black background.
     <div className="app-shell flex" style={{ color: "var(--color-text)" }}>
 
       {/* Pixel snow behind everything. Only the gaps between the panes show

@@ -206,12 +206,17 @@ button.round-button {
    z-index: -1 puts it above the body background and below all in-flow content.
    That depends on AppLayout's root not being a stacking context and not painting
    an opaque background of its own — see the note in AppBackdrop.jsx.
+
+   Pure black behind the snow, darker than the page's --color-bg (#0d0c0b). Set
+   here rather than by changing --color-bg, which other surfaces (inputs, the
+   login page) also use.
 */
 .app-backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  background: #000;
 }
 
 /* ── Scrollbars ───────────────────────────────────────────────────────────── */
