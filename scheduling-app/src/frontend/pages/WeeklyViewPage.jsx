@@ -1901,13 +1901,13 @@ export default function WeeklyViewPage() {
             <h3 style={{ margin:'0 0 16px', fontSize:16, fontWeight:700, color:'var(--color-text)' }}>Save as Weekly Template</h3>
             <div style={{ marginBottom:12 }}>
               <label style={{ display:'block', fontSize:12, fontWeight:600, color:'var(--color-text-dim)', marginBottom:5 }}>Template Name *</label>
-              <input autoFocus value={tplName} onChange={e=>{setTplName(e.target.value);setNameError('');}} onKeyDown={e=>e.key==='Enter'&&handleSaveTemplate()} placeholder="e.g. Summer Schedule"
+              <input autoFocus value={tplName} onChange={e=>{setTplName(e.target.value);setNameError('');}} onKeyDown={e=>e.key==='Enter'&&handleSaveTemplate()}
                 style={{...ti, border:`1px solid ${nameError?'var(--color-red)':'var(--color-border)'}`}}/>
               {nameError && <div style={{ fontSize:11, color:'var(--color-red)', marginTop:4 }}>{nameError}</div>}
             </div>
             <div style={{ marginBottom:20 }}>
               <label style={{ display:'block', fontSize:12, fontWeight:600, color:'var(--color-text-dim)', marginBottom:5 }}>Description (optional)</label>
-              <input value={tplDesc} onChange={e=>setTplDesc(e.target.value)} placeholder="e.g. Default staffing for summer weeks" style={{...ti, border:'1px solid var(--color-border)'}}/>
+              <input value={tplDesc} onChange={e=>setTplDesc(e.target.value)} style={{...ti, border:'1px solid var(--color-border)'}}/>
             </div>
             <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
               <button onClick={()=>setSaveModal(false)} style={{ padding:'8px 16px', borderRadius:8, border:'1px solid var(--color-border)', background:'var(--color-muted)', color:'var(--color-text)', fontSize:13, cursor:'pointer' }}>Cancel</button>

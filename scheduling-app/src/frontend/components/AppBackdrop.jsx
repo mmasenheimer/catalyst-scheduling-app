@@ -24,7 +24,7 @@ export const AppBackdrop = memo(function AppBackdrop() {
       <PixelSnow
         color="#ffffff"
         variant="snowflake"
-        density={0.75}
+        density={0.6}
         speed={0.2}
         wind={0.2}
         flakeSize={1}

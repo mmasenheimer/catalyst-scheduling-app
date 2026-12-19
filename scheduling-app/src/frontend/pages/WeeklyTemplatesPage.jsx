@@ -278,8 +278,19 @@ function TemplateGrid({
 
   return (
     <>
+    {/* The whole card takes a drop from the staff pool — header, name column,
+        rows, and the empty space below them — not just the rows' timelines,
+        which used to be the only target once anyone had been added. A drop on a
+        timeline is handled there and stops propagating, so a person is never
+        added twice by one drop. Outlined while a pool chip is being dragged. */}
     <div ref={gridRef} className="rounded-md border overflow-x-auto glass-surface"
-      style={{ borderColor: 'var(--color-border)' }}>
+      onDragOver={e => { if (poolDragId) e.preventDefault(); }}
+      onDrop={e => { if (poolDragId) { e.preventDefault(); onPoolDrop(poolDragId); } }}
+      style={{
+        borderColor: 'var(--color-border)',
+        outline: poolDragId ? '1px dashed var(--color-accent)' : 'none',
+        outlineOffset: -1,
+      }}>
 
       {/* Time header */}
       <div className="flex border-b" style={{ borderColor: 'var(--color-border)', minWidth: 972 }}>
@@ -296,10 +307,9 @@ function TemplateGrid({
       </div>
 
       {/* Staff rows */}
+      {/* Empty day. The drop itself is handled by the card above. */}
       {staff.length === 0 ? (
         <div
-          onDragOver={e => { if (poolDragId) e.preventDefault(); }}
-          onDrop={() => { if (poolDragId) onPoolDrop(poolDragId); }}
           style={{
             minWidth: 972, display: 'flex', alignItems: 'center', justifyContent: 'center', height: 160,
             background: poolDragId ? 'rgba(33,111,138,0.1)' : 'transparent',
@@ -307,7 +317,7 @@ function TemplateGrid({
           }}
         >
           <span style={{ color: poolDragId ? 'var(--color-accent)' : 'var(--color-text-dim)', fontSize: 14, transition: 'color 0.15s' }}>
-            {poolDragId ? '+ Drop to add to this day' : 'No staff added yet — drag from the pool above to get started'}
+            {poolDragId ? '+ Drop to add to this day' : 'Nothing here yet! Drag staff members to start'}
           </span>
         </div>
       ) : (
@@ -542,6 +552,18 @@ function TemplateGrid({
             </div>
           </div>
         ))
+      )}
+
+      {/* While a pool chip is dragged over a day that already has people, a
+          strip under the rows says the drop will land — the empty-day message
+          does this job when nobody's been added yet. */}
+      {staff.length > 0 && poolDragId && (
+        <div style={{
+          minWidth: 972, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: 'rgba(33,111,138,0.1)', color: 'var(--color-accent)', fontSize: 13,
+        }}>
+          + Drop to add to this day
+        </div>
       )}
 
     </div>
@@ -1443,16 +1465,16 @@ export default function WeeklyTemplatesPage() {
             {/* Alerts */}
             <AlertsBar staff={orderedStaff.filter(s => s.shifts?.length > 0)} day={currentDay} />
 
-            {/* Staff pool */}
+            {/* Staff pool — heading and chips centred. */}
             <div className="p-3 rounded-md border mb-4 glass-surface"
               style={{ borderColor: 'var(--color-border)' }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-dim)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Staff Pool — drag to add
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-dim)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>
+                Staff Pool (drag to add)
               </div>
               {poolStaff.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--color-text-dim)', fontStyle: 'italic' }}>All staff added to this day.</div>
+                <div style={{ fontSize: 12, color: 'var(--color-text-dim)', fontStyle: 'italic', textAlign: 'center' }}>All staff added to this day.</div>
               ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
                   {poolStaff.map(s => (
                     <div
                       key={s.id}

@@ -248,11 +248,8 @@ function AppLayoutInner() {
                   <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {tpl.name || <em style={{ color: 'var(--color-text-dim)', fontWeight: 400 }}>Untitled</em>}
                   </div>
-                  {tpl.type === 'day' && (
-                    <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--color-accent)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Day
-                    </div>
-                  )}
+                  {/* No per-card "Day" tag: the list's Week / Day headings
+                      already say which kind each card is. */}
                   {tpl.description && (
                     <div style={{ fontSize: 11, color: 'var(--color-text-dim)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {tpl.description}
@@ -553,8 +550,7 @@ function AppLayoutInner() {
 
             {newTplStep === 'pick' && (
               <>
-                <h3 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: 'var(--color-text)' }}>New Template</h3>
-                <p style={{ margin: '0 0 20px', fontSize: 13, color: 'var(--color-text-dim)' }}>What kind of template do you want to create?</p>
+                <h3 style={{ margin: '0 0 18px', fontSize: 16, fontWeight: 700, color: 'var(--color-text)', textAlign: 'center' }}>New Template</h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <button
                     onClick={() => pickKind('week')}
@@ -566,7 +562,7 @@ function AppLayoutInner() {
                     onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--color-border)'}
                   >
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text)', marginBottom: 3 }}>Weekly Template</div>
-                    <div style={{ fontSize: 12, color: 'var(--color-text-dim)' }}>A full week of schedules — one staff layout per day (Mon–Sun)</div>
+                    <div style={{ fontSize: 12, color: 'var(--color-text-dim)' }}>7-day templates</div>
                   </button>
                   <button
                     onClick={() => pickKind('day')}
@@ -578,7 +574,7 @@ function AppLayoutInner() {
                     onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--color-border)'}
                   >
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text)', marginBottom: 3 }}>Day Template</div>
-                    <div style={{ fontSize: 12, color: 'var(--color-text-dim)' }}>A single-day schedule you can apply to any specific date</div>
+                    <div style={{ fontSize: 12, color: 'var(--color-text-dim)' }}>A single day</div>
                   </button>
                 </div>
                 <div style={{ marginTop: 16, textAlign: 'right' }}>
@@ -603,7 +599,6 @@ function AppLayoutInner() {
                     value={tplName}
                     onChange={e => { setTplName(e.target.value); setTplError(''); }}
                     onKeyDown={e => e.key === 'Enter' && createTemplate()}
-                    placeholder="e.g. Busy Day"
                     style={{
                       width: '100%', padding: '8px 10px', borderRadius: 7, fontSize: 13, boxSizing: 'border-box',
                       background: 'var(--color-muted)', border: `1px solid ${tplError ? 'var(--color-red)' : 'var(--color-border)'}`,
@@ -618,7 +613,6 @@ function AppLayoutInner() {
                   <input
                     value={tplDesc}
                     onChange={e => setTplDesc(e.target.value)}
-                    placeholder="Optional notes"
                     style={{
                       width: '100%', padding: '8px 10px', borderRadius: 7, fontSize: 13, boxSizing: 'border-box',
                       background: 'var(--color-muted)', border: '1px solid var(--color-border)',
