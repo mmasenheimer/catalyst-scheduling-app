@@ -178,6 +178,17 @@ button.round-button {
   -webkit-backdrop-filter: blur(12px) saturate(115%);
 }
 
+/* Panes have no outer outline — their fill alone sets them off the backdrop.
+   Delete this rule to bring the outlines back. Only the plain
+   var(--color-border) outline is hidden (made
+   transparent rather than removed, so nothing shifts by a pixel); a pane drawn
+   with another colour on purpose — today's blue day box — keeps its edge, and
+   the dividers inside panes are untouched. !important because each pane sets
+   its border colour inline. */
+.glass-surface[style*="var(--color-border)"] {
+  border-color: transparent !important;
+}
+
 /* No backdrop-filter (older Safari, Firefox with it disabled) means the
    translucency would show raw noise through the text. Fall back to the opaque
    surface, which is what these cards looked like before. */
