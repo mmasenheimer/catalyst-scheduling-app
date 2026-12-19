@@ -7,11 +7,11 @@ import { RequestsProvider } from "../../context/RequestsContext";
 import { TemplatesProvider, useTemplates } from "../../context/TemplatesContext";
 import { SettingsProvider } from "../../context/SettingsContext";
 import { RippleButton } from "../RippleButton";
-import { AppBackdrop } from "../AppBackdrop";
 import { ApplyTemplateCalendarModal } from "../ApplyTemplateCalendarModal";
 import { GenerateTemplateModal } from "../GenerateTemplateModal";
 import { WEEK_DAY_NAMES } from "../../utils/scheduleUtils";
 import { LoaderCircleIcon } from "../LoaderCircleIcon";
+import { AppBackdrop } from "../AppBackdrop";
 
 const managerNav = [
   { to: "/",               label: "Daily Schedule" },
@@ -330,14 +330,14 @@ function AppLayoutInner() {
   );
 
   return (
-    // No background of its own: an opaque one here would cover the dithered
+    // No background of its own: an opaque one here would cover the snow
     // backdrop below, which paints at z-index -1. `body` still carries
-    // --color-bg (index.css), so the flat colour remains the fallback whenever
-    // the backdrop doesn't render — no WebGL, or its chunk still loading.
+    // --color-bg (index.css), so the flat colour shows wherever the snow
+    // doesn't — and everywhere, on a browser without WebGL2.
     <div className="app-shell flex" style={{ color: "var(--color-text)" }}>
 
-      {/* Dithered wave behind everything. Only the gaps between the opaque
-          surface cards show it; nothing above becomes transparent. */}
+      {/* Pixel snow behind everything. Only the gaps between the panes show
+          it; nothing above becomes transparent. */}
       <AppBackdrop />
 
       {/* Mobile backdrop */}
@@ -538,7 +538,7 @@ function AppLayoutInner() {
         </header>
 
         {/* Page content. On a phone the panes run nearly edge to edge (6px
-            sides) so the backdrop shows less, with a small 8px gap under the
+            sides) so the background shows less, with a small 8px gap under the
             top bar. Desktop keeps its roomier 24px. */}
         <main className="flex-1 overflow-auto px-1.5 pt-2 pb-3 lg:p-6">
           <Outlet />

@@ -167,8 +167,7 @@ const AlertsBar = memo(function AlertsBar({ staff, events, dow }) {
   // the app's warning palette.
   const dotColor = { understaffed: 'var(--color-green)', yellow: 'var(--color-bar-desk-dot)', vr: 'var(--color-bar-vr-dot)', event: 'var(--color-bar-event-dot)', oneOnOne: 'var(--color-bar-oneone-dot)', blue: 'var(--color-accent-bright)' };
   return (
-    // Trial of the translucent card treatment (.glass-surface in index.css), so
-    // the page backdrop shows through instead of being covered. The background
+    // The shared card surface (.glass-surface in index.css). The background
     // comes from the class — setting it inline here would override it.
     <div className="p-3 rounded-md mb-5 border glass-surface"
       style={{ borderColor: 'var(--color-border)' }}>
