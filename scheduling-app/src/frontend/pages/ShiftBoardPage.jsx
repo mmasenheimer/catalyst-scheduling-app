@@ -312,9 +312,9 @@ export default function ShiftBoardPage() {
 
   return (
     <div>
-      {/* Centred and stacked on a phone (title, then the Post button under it);
-          side by side on desktop. */}
-      <div className="flex flex-col items-center lg:flex-row lg:flex-wrap lg:justify-between gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface" style={card}>
+      {/* On a phone the title and the Post button share one line, centred
+          together; on desktop they sit at opposite ends. */}
+      <div className="flex flex-wrap items-center justify-center gap-4 lg:justify-between lg:gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface" style={card}>
         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>Shift Board</h2>
         {me != null && (
           <RippleButton onClick={() => setPosting(true)} className="px-4 py-2 rounded-lg text-sm font-semibold">
@@ -332,9 +332,10 @@ export default function ShiftBoardPage() {
         </div>
       )}
 
-      {/* Open shifts */}
+      {/* Open shifts. On a phone an empty board drops the section title and
+          shows just the "nothing on the board" line. */}
       <div className="rounded-md border overflow-hidden glass-surface mb-6" style={card}>
-        <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
+        <div className={`px-4 py-3 border-b ${byDay.length === 0 ? 'hidden lg:block' : ''}`} style={{ borderColor: 'var(--color-border)' }}>
           <span style={sectionTitle}>Open Shifts</span>
         </div>
         {byDay.length === 0 ? (

@@ -3,7 +3,6 @@ import { useScheduleContext } from '../context/ScheduleContext';
 import { useTemplates } from '../context/TemplatesContext';
 import { useDragAutoScroll } from '../hooks/useDragAutoScroll';
 import { useStickyHeader } from '../hooks/useStickyHeader';
-import { useMediaQuery, DESKTOP_QUERY } from '../hooks/useMediaQuery';
 import { buildAlerts, formatTime, removeShiftAndSweep, sweepDutiesAfterResize, clearDaySchedule, withRangeStart, newShiftAt, hourAtPointer, editStampOf, describeEditStamp, formatEditTime, getEventsForDate, stretchShiftsToCoverEvents, mergeStaffShifts, buildSavedScheduleMap, deskBoundsFor, vrBoundsFor, dutyBoundsFor, oneOnOneLabel, snapStep, STEP, MIN_BAR_LEN, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { HOURS_START, HOURS_END, EVENT_TYPES } from '../../data/mockData';
 // Availability comes from ScheduleContext (backed by the database), not from a
@@ -1599,9 +1598,6 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
 export default function WeeklyViewPage() {
   const { events, currentDate, getDaySchedule, staff, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, removeEvent, setWeeklyViewLoading, availability, getAvailability, eventsLoaded } = useScheduleContext();
   const { templates, addTemplate } = useTemplates();
-  // On a phone the color picker sits at the left of its row, so its popover has
-  // to open rightward to stay on screen.
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [weekStart,    setWeekStart]    = useState(() => getMondayOf(currentDate));
   const [saveModal,    setSaveModal]    = useState(false);
   const [applyTplOpen, setApplyTplOpen] = useState(false);
@@ -1803,9 +1799,10 @@ export default function WeeklyViewPage() {
           stacking context, so without this the bar-color picker's popover would
           paint under the day cards.
           On a phone it stacks instead: the title and the week nav each get a
-          centred line, then the actions sit in a two-by-two grid — Apply and Save
-          as Template on top, Finalize All and the color picker under them. The
-          order-* classes do the reshuffle, so the desktop row keeps its order. */}
+          centred line, then all the actions share one centred line — Apply, Save
+          as Template, Finalize All, then the color picker — with their text
+          scaled to the screen width so the four fit side by side. The order-*
+          classes do the reshuffle, so the desktop row keeps its order. */}
       <div className="p-4 sm:p-5 rounded-md mb-6 border glass-surface"
         style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:14, borderColor:'var(--color-border)', position:'relative', zIndex:20 }}>
         <h2 className="w-full text-center lg:w-auto lg:text-left"
@@ -1818,38 +1815,40 @@ export default function WeeklyViewPage() {
           <span style={{ fontSize:14, fontWeight:500, color:'var(--color-text)', minWidth:190, textAlign:'center' }}>{weekLabel}</span>
           <button onClick={nextWeek} style={{ ...navBtn, display:'flex', alignItems:'center', justifyContent:'center' }}><ArrowRightIcon size={19} /></button>
         </div>
-        <div className="w-full grid grid-cols-[auto_auto] justify-start items-center gap-2 lg:w-auto lg:flex lg:flex-wrap lg:justify-end lg:gap-3"
+        <div className="w-full flex flex-wrap justify-center items-center gap-1 lg:w-auto lg:justify-end lg:gap-3"
           style={{ flex:'1 1 auto' }}>
           {/* Studio-wide switch for the VR post, and the bar color picker. Both
               are settings rather than edits to the schedule, so neither is gated
               on whether the week is finalized. */}
           <div className="order-4 lg:order-none" style={{ display:'flex' }}>
-            <BarColorPicker align={isDesktop ? 'right' : 'left'} />
+            <BarColorPicker align="right" />
           </div>
           {/* VR switch hidden for now; uncomment (and its import) to bring it back. */}
           {/* <VrToggle /> */}
           {/* The same accent button with the ripple hover as the Daily header's,
-              so the two pages' action rows match. Slightly narrower padding on a
-              phone so the two template buttons fit side by side. */}
+              so the two pages' action rows match. On a phone the text scales
+              with the screen (9–12px) and the padding tightens, so the whole row
+              fits on one line; if a very narrow screen still can't, it wraps
+              centred rather than running off the card. */}
           <RippleButton onClick={()=>setApplyTplOpen(true)}
-            className="order-1 lg:order-none px-2.5 py-1.5 lg:px-3.5"
-            style={{ borderRadius:8, fontSize:13, fontWeight:600, whiteSpace:'nowrap' }}>
+            className="order-1 lg:order-none px-1 py-1.5 text-[length:clamp(9px,2.6vw,12px)] lg:px-3.5 lg:text-[13px]"
+            style={{ borderRadius:8, fontWeight:600, whiteSpace:'nowrap' }}>
             Apply Template
           </RippleButton>
           <RippleButton onClick={()=>{setTplName('');setTplDesc('');setNameError('');setSaveModal(true);}}
             rippleSize="20em"
-            className="order-2 lg:order-none px-2.5 py-1.5 lg:px-3.5"
-            style={{ borderRadius:8, fontSize:13, fontWeight:600, whiteSpace:'nowrap' }}>
+            className="order-2 lg:order-none px-1 py-1.5 text-[length:clamp(9px,2.6vw,12px)] lg:px-3.5 lg:text-[13px]"
+            style={{ borderRadius:8, fontWeight:600, whiteSpace:'nowrap' }}>
             Save as Weekly Template
           </RippleButton>
           {/* Separates the template actions from finalizing, which is the one
-              action here that publishes the week. Desktop only — on a phone the
-              grid's rows already keep them apart. */}
+              action here that publishes the week. Desktop only — there's no
+              room for it in the phone row. */}
           <div aria-hidden="true" className="hidden lg:block" style={{ width:1, height:22, background:'#fff', flexShrink:0 }} />
           <RippleButton onClick={handleFinalizeAll}
             tone={weekFinalized ? 'done' : 'green'}
-            className="order-3 lg:order-none px-2.5 py-1.5 lg:px-3.5"
-            style={{ borderRadius:8, fontSize:13, fontWeight:600, whiteSpace:'nowrap' }}>
+            className="order-3 lg:order-none px-1 py-1.5 text-[length:clamp(9px,2.6vw,12px)] lg:px-3.5 lg:text-[13px]"
+            style={{ borderRadius:8, fontWeight:600, whiteSpace:'nowrap' }}>
             {weekFinalized ? '✓ All Finalized' : 'Finalize All'}
           </RippleButton>
         </div>

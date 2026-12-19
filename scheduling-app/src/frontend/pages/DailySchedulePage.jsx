@@ -7,6 +7,7 @@ import { HOURS_START, HOURS_END, EVENT_TYPES } from '../../data/mockData';
 import { useTemplates } from '../context/TemplatesContext';
 import { useDragAutoScroll } from '../hooks/useDragAutoScroll';
 import { useStickyHeader } from '../hooks/useStickyHeader';
+import { useMediaQuery, DESKTOP_QUERY } from '../hooks/useMediaQuery';
 import { schedulesApi, isConflict } from '../utils/api';
 import { ApplyTemplateCalendarModal } from '../components/ApplyTemplateCalendarModal';
 import { RangeCalendar } from '../components/RangeCalendar';
@@ -77,14 +78,20 @@ function StatsHeader({ staff, events, currentDate, onPrev, onNext, finalized, on
   const onShiftNow  = scheduled.filter(s => s.shifts.some(sh => sh.start <= nowHour && sh.end > nowHour)).length;
   const dateLabel   = currentDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const canClear    = scheduled.length > 0 || events.some(ev => ev.assignedStaff.length > 0);
+  // On a phone the color picker ends up near the right of a centred line, so its
+  // popover opens leftward to stay on screen; on desktop it sits at the left.
+  const isDesktop   = useMediaQuery(DESKTOP_QUERY);
   return (
     // Lifted above the cards below it. .glass-surface applies a backdrop-filter,
     // which makes every glass card its own stacking context — so without this the
     // bar-colour picker's popover (z-index 9999) is confined to this header and
     // the alerts card, being later in the DOM, paints straight over it.
-    <div className="flex flex-wrap justify-between items-center gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface"
+    // On a phone each of the three groups gets its own centred line — title and
+    // buttons, then the date arrows, then the counts — and a group that's too
+    // wide for one line wraps, still centred. Desktop keeps the spread-out row.
+    <div className="flex flex-wrap justify-center lg:justify-between items-center gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface"
       style={{ borderColor: 'var(--color-border)', position: 'relative', zIndex: 20 }}>
-      <div className="flex items-center gap-3">
+      <div className="w-full flex flex-wrap justify-center items-center gap-3 lg:w-auto lg:flex-nowrap">
         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>Daily Schedule</h2>
         {/* All three are the same button now — solid accent with the ripple
             hover — so Apply/Save no longer read as secondary to Finalize. */}
@@ -113,11 +120,13 @@ function StatsHeader({ staff, events, currentDate, onPrev, onNext, finalized, on
         )}
         {/* Recolors every event bar on the schedule — not gated on `finalized`,
             since it's a display preference rather than an edit to the day. */}
-        <BarColorPicker align="left" />
+        <BarColorPicker align={isDesktop ? 'left' : 'right'} />
       </div>
-      <div className="flex items-center gap-2">
+      {/* On a phone the "edited by" stamp takes its own centred line above the
+          arrows, since it and the date can't share a phone's width. */}
+      <div className="w-full flex flex-wrap justify-center items-center gap-2 lg:w-auto lg:flex-nowrap">
         {stampText && (
-          <span className="text-xs font-bold mr-2" style={{ color: 'var(--color-today)' }}>{stampText}</span>
+          <span className="w-full text-center lg:w-auto lg:mr-2 text-xs font-bold" style={{ color: 'var(--color-today)' }}>{stampText}</span>
         )}
         <button onClick={onPrev} className="px-3 py-1.5 rounded-md text-sm border cursor-pointer flex items-center justify-center"
           style={{ background: 'var(--color-muted)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}><ArrowLeftIcon size={16} /></button>
@@ -125,7 +134,7 @@ function StatsHeader({ staff, events, currentDate, onPrev, onNext, finalized, on
         <button onClick={onNext} className="px-3 py-1.5 rounded-md text-sm border cursor-pointer flex items-center justify-center"
           style={{ background: 'var(--color-muted)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}><ArrowRightIcon size={16} /></button>
       </div>
-      <div className="flex gap-4 sm:gap-6">
+      <div className="w-full flex justify-center gap-4 sm:gap-6 lg:w-auto">
         {[
           { label: 'On Shift Today', value: scheduled.length },
           { label: 'On Shift Now', value: onShiftNow },

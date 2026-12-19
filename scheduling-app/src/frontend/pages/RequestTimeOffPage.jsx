@@ -160,7 +160,8 @@ export default function RequestTimeOffPage() {
 
   return (
     <div ref={pageRef} className="max-w-2xl mx-auto flex flex-col justify-center">
-      <div className="mb-6 p-4 sm:p-5 rounded-md border glass-surface"
+      {/* Title and description centred on a phone, left-aligned on desktop. */}
+      <div className="mb-6 p-4 sm:p-5 rounded-md border glass-surface text-center lg:text-left"
         style={{ borderColor: 'var(--color-border)' }}>
         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>Drop Shift</h2>
         <p className="text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
@@ -187,7 +188,7 @@ export default function RequestTimeOffPage() {
             </div>
           ) : myShiftDates.size === 0 ? (
             <div
-              className="px-4 py-4 rounded-lg border text-sm"
+              className="px-4 py-4 rounded-lg border text-sm text-center lg:text-left"
               style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text-dim)' }}
             >
               No shifts 2 weeks out!
@@ -204,7 +205,7 @@ export default function RequestTimeOffPage() {
             <p className="text-xs mt-1.5" style={{ color: 'var(--color-red)' }}>{dateError}</p>
           )}
           {shiftDate && !dateError && (
-            <p className="text-xs mt-1.5" style={{ color: 'var(--color-text-dim)' }}>
+            <p className="text-xs mt-1.5 text-center lg:text-left" style={{ color: 'var(--color-text-dim)' }}>
               Dropping: {formatDisplay(shiftDate)}
               {selectedShiftLabel && (
                 <span style={{ color: 'var(--color-accent-bright)' }}>

@@ -19,10 +19,11 @@ for (let h = 7; h < 20; h++) {
 
 // Each row's height, chosen so the grid fills the rest of the window instead of
 // stopping at 26 fixed 18px rows. GRID_CHROME_PX is everything above and around
-// the rows: the page padding, the controls bar and the grid's day-header row.
+// the rows: the page padding, the controls bar (now on its own glass card, whose
+// padding and border add 42px) and the grid's day-header row.
 // 18px stays as the floor, so a short window scrolls rather than squashing
 // rows too thin to click.
-const GRID_CHROME_PX = 165;
+const GRID_CHROME_PX = 207;
 const ROW_HEIGHT = `max(18px, calc((100vh - ${GRID_CHROME_PX}px) / ${SLOTS.length}))`;
 
 function buildMessage(name, grid, note) {
@@ -216,11 +217,13 @@ export default function AvailabilityPage() {
 
   return (
     <div>
-      {/* Controls bar. On a phone the title takes its own line and the four
-          controls sit together on the line below it; from lg up it's all one row
-          as before. */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
-        <div className="mr-1">
+      {/* Controls bar. On a phone the title (centred, with its description)
+          takes its own line and the four controls sit together on the line below
+          it; from lg up it's all one row as before. Sits on the same glass card
+          as the other pages' headers. */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4 p-4 sm:p-5 rounded-md border glass-surface"
+        style={{ borderColor: 'var(--color-border)' }}>
+        <div className="text-center lg:text-left lg:mr-1">
           <h2 className="text-base font-bold leading-tight" style={{ color: 'var(--color-text)' }}>My Availability</h2>
           <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>Click and drag to paint your weekly template</p>
         </div>

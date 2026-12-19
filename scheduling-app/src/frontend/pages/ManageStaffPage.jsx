@@ -198,8 +198,9 @@ export default function ManageStaffPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface"
+      {/* Header. On a phone the title and Add Employee sit together, centred
+          with a modest gap, instead of being pushed to opposite edges. */}
+      <div className="flex flex-wrap items-center justify-center gap-4 lg:justify-between lg:gap-3 p-4 sm:p-5 rounded-md mb-6 border glass-surface"
         style={{ borderColor: 'var(--color-border)' }}>
         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>Manage Staff</h2>
         <RippleButton onClick={openForm} className="px-4 py-2 rounded-lg text-sm font-semibold">
@@ -234,8 +235,9 @@ export default function ManageStaffPage() {
           staff.map((person, i) => {
             const isEditing = editingId === person.id;
             return (
-              // On a phone each person stacks, all centred: initial bubble and
-              // name on one line, then the weekly limit with its Edit link, then
+              // On a phone each person stacks, all centred: initial bubble, name
+              // and the weekly limit with its Edit link on one line (the limit
+              // wraps under the name only if a long name leaves no room), then
               // the three buttons, then when availability was submitted. The two
               // wrapper divs drop out of the layout there (`contents`), so their
               // children wrap as one centred row-set and the availability line
@@ -254,7 +256,7 @@ export default function ManageStaffPage() {
                   <div className="contents lg:block min-w-0">
                     <div className="text-sm font-medium truncate min-w-0" style={{ color: 'var(--color-text)' }}>{person.name}</div>
                     {isEditing ? (
-                      <div className="w-full flex flex-wrap justify-center items-center gap-1.5 lg:w-auto lg:flex-nowrap lg:justify-start lg:mt-1">
+                      <div className="ml-1 flex flex-wrap justify-center items-center gap-1.5 lg:ml-0 lg:flex-nowrap lg:justify-start lg:mt-1">
                         <input
                           autoFocus
                           className="no-spinner"
@@ -270,7 +272,7 @@ export default function ManageStaffPage() {
                         {editError && <span className="text-xs" style={{ color: 'var(--color-red)' }}>{editError}</span>}
                       </div>
                     ) : (
-                      <div className="w-full text-xs flex items-center justify-center gap-1.5 lg:w-auto lg:justify-start lg:mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+                      <div className="ml-1 text-xs flex items-center gap-1.5 lg:ml-0 lg:mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
                         <span>up to {person.maxHoursPerWeek ?? '—'}h/week</span>
                         <button
                           onClick={() => startEdit(person)}

@@ -221,20 +221,27 @@ export default function TeamSchedulePage() {
       {/* Wraps rather than overlapping on a narrow screen — the title and hours
           used to be absolutely positioned either side of a centred week nav,
           which takes them out of flow so nothing could push anything aside.
-          Matching flex on both sides keeps the nav centred without that. */}
-      <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:10, marginBottom:14 }}>
-        <h2 style={{ flex:'1 1 auto', fontSize:18, fontWeight:700, color:'var(--color-text)', margin:0, whiteSpace:'nowrap' }}>
+          Matching flex on both sides keeps the nav centred without that.
+          On a phone the title and the week nav each get their own centred line,
+          and the hours count is left out.
+          Sits on the same glass card as My Schedule's header. */}
+      <div className="p-4 sm:p-5 rounded-md mb-6 border glass-surface"
+        style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:10, borderColor:'var(--color-border)' }}>
+        <h2 className="w-full text-center lg:w-auto lg:text-left"
+          style={{ flex:'1 1 auto', fontSize:18, fontWeight:700, color:'var(--color-text)', margin:0, whiteSpace:'nowrap' }}>
           Everyone's Schedule
         </h2>
 
-        <div style={{ display:'flex', alignItems:'center', gap:10, flexShrink:0 }}>
+        <div className="w-full justify-center lg:w-auto"
+          style={{ display:'flex', alignItems:'center', gap:10, flexShrink:0 }}>
           <button onClick={()=>setWeekStart(d=>addDays(d,-7))} style={{ ...navBtn, display:'flex', alignItems:'center', justifyContent:'center' }}><ArrowLeftIcon size={16} /></button>
           <span style={{ fontSize:14, fontWeight:500, color:'var(--color-text)', minWidth:190, textAlign:'center' }}>{weekLabel}</span>
           <button onClick={()=>setWeekStart(d=>addDays(d,7))} style={{ ...navBtn, display:'flex', alignItems:'center', justifyContent:'center' }}><ArrowRightIcon size={16} /></button>
         </div>
 
-        {/* The employee's own hours for this week */}
-        <div style={{ flex:'1 1 auto', display:'flex', justifyContent:'flex-end', fontSize:18, fontWeight:700, color:'var(--color-accent-bright)', whiteSpace:'nowrap' }}>
+        {/* The employee's own hours for this week. Desktop only; `display` lives
+            in the classes so the phone can hide it. */}
+        <div className="hidden lg:flex" style={{ flex:'1 1 auto', justifyContent:'flex-end', fontSize:18, fontWeight:700, color:'var(--color-accent-bright)', whiteSpace:'nowrap' }}>
           {myWeek ? `${fmtHours(myWeek.hours)} hours` : ''}
         </div>
       </div>
